@@ -1,8 +1,8 @@
 {
-  "letzterLauf": "2026-12-03T13:55:06.643Z",
-  "ergebnis": "unverändert",
-  "grund": "Preissprung – wartet auf Bestätigung im nächsten Lauf",
-  "wartend": "[[\"preise.smart\",16]]",
+  "letzterLauf": "2026-12-04T19:56:22.480Z",
+  "ergebnis": "aktualisiert",
+  "grund": "Preissprung bestätigt (zweiter Lauf)",
+  "wartend": "",
   "spruenge": [
     {
       "feld": "preise.smart",
@@ -10,5 +10,6 @@
       "neu": 16,
       "aenderung": "45%"
     }
-  ]
+  ],
+  "letzterErfolg": "2026-12-04T19:56:22.480Z"
 }
