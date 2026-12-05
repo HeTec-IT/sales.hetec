@@ -1,7 +1,7 @@
-# HeTec Smart Advisor – Übergabe Version 9
+# HeTec Smart Advisor – Übergabe Version 10
 
-Stand: 05.12.2026 · Vorgängerstand: Version 8 (`cc9eed2`)
-Testversion: <https://hetec-it.github.io/sales.hetec/advisor-preview/?v=9>
+Stand: 05.12.2026 · Vorgängerstände: Version 8 (`cc9eed2`), Version 9 (`a8101c8`)
+Testversion: <https://hetec-it.github.io/sales.hetec/advisor-preview/?v=10>
 
 Version 8 ist unverändert gesichert unter
 `advisor-preview/backup-v8/index.html`
@@ -9,7 +9,27 @@ Version 8 ist unverändert gesichert unter
 
 ---
 
-## 1. Was sich geändert hat
+## 0. Was Version 10 gegenüber Version 9 ändert
+
+Version 9 hatte drei Darstellungsfehler, deren Ursachen gefunden und beseitigt
+wurden – nicht überdeckt, sondern an der Wurzel:
+
+| Beobachtung | Tatsächliche Ursache | Behebung |
+|---|---|---|
+| Dunkles, blasenförmiges Element im Augenbereich | Der Augapfel war als **ovaler Bildausschnitt** freigestellt und die Iris darin mit `cv2.inpaint` wegretuschiert. Das hinterließ einen dunklen Schmierfleck im Augenweiß, und der ovale Ausschnitt lag auf einer glattgerechneten Hautfläche – beide Ränder wurden als Blase sichtbar, sobald sich Blick oder Kopf bewegten. | Der Augapfel ist **keine eigene Ebene** mehr. Die Kopfbasis behält das Auge im Original; nur die Iris wird ersetzt, und das Augenweiß wird ausschließlich aus echten Sklera-Pixeln diffundiert. Die Iris ist exakt auf die vermessene Lidspalte beschnitten. |
+| Doppelte Augenbrauen | Die Braue wurde für das Sprite **eng** über ihre Dunkelheit freigestellt, für die Retusche der Kopfbasis aber mit **demselben engen** Umriss entfernt. Die weichen Außenkanten der Originalbraue blieben dadurch in der Basis stehen – beim Anheben der Braue erschienen zwei. | Sprite und Retusche verwenden jetzt **dieselbe** Maske (zusammenhängende Fläche um einen Saatpunkt, begrenzt auf eine Box, die das Haar ausspart). Bei Ruhestellung ist die Zusammensetzung pixelgleich zum Original. |
+| Künstliche, überlappende Mundbewegung | Die Lippen bestanden aus zwei getrennt gezeichneten Formen, die sich bei kleinen Öffnungen überlagerten; zusätzlich hatte die Retusche **die halbe untere Gesichtshälfte** glattgerechnet (Nasenloch, Kinnfalte, Lachfalte verschwanden), sodass der Mund aufgeklebt wirkte. | Der Mund ist jetzt **eine geschlossene Lippensilhouette**, in die Oberlippe, Mundhöhle, Zähne und Glanzlicht nacheinander eingesetzt werden – Überlagerungen sind damit ausgeschlossen. Die Retusche trifft nur noch Lippen, Zähne und Mundhöhle; Nase, Kinn und Falten bleiben erhalten. |
+
+Zusätzlich: Lidschluss neu gelöst (siehe Abschnitt 6), Visem-Amplituden
+zurückgenommen, weichere Übergänge, Zähne blenden erst ab einer spürbaren
+Öffnung ein, Ruheposition in Sprechpausen deutlich ruhiger.
+
+Die Körperbewegungen, Gesten, das Design und der Beratungsablauf sind
+unverändert aus Version 9 übernommen.
+
+---
+
+## 1. Was sich gegenüber Version 8 geändert hat
 
 Das Design, der Gesprächsaufbau, die zehn Fragen, die sechs Gesprächsstile,
 die zwölf Sprachen, die Pixel-Priorisierung, Versicherung, Zubehör und die
@@ -33,16 +53,17 @@ advisor-preview/
 ├── HANDOVER.md             dieses Dokument
 ├── backup-v8/index.html    unveränderte Sicherung von Version 8
 └── avatar/
-    ├── rig.js              Ebenenliste, Pivots, Gesichtsgeometrie, Palette
-    ├── avatar-engine.js    Renderer + Animationslogik (ca. 20 KB, ohne Abhängigkeit)
+    ├── rig.js              Ebenen, Pivots, vermessene Gesichtsgeometrie, Palette
+    ├── avatar-engine.js    Renderer + Animationslogik (ca. 26 KB, ohne Abhängigkeit)
     ├── avatar-voice.js     optionale Sprachausgabe über lokale Systemstimmen
     ├── source.png          freigestellte Originalillustration (Bauvorlage)
-    └── *.png               elf Ebenenbilder, zugeschnitten mit Quell-Offset
+    └── *.png               neun Ebenenbilder, zugeschnitten mit Quell-Offset
 
 tools/avatar-build/
     ├── build_rig.py        erzeugt avatar/ neu aus der V8-Illustration
     ├── preview.html        Werkstattansicht aller Szenen
-    └── viseme-test.html    Einzelbilder aller Mundformen und Lidstellungen
+    ├── viseme-test.html    Mundformen, Lidstellungen, Blick und Brauen
+    └── mouth-lab.html      Mundzeichnung einzeln, stark vergrößert
 ```
 
 `index.html` lädt die drei Skripte vor dem bestehenden Inline-Skript. Die
@@ -53,7 +74,8 @@ Beratungslogik selbst wurde nur an sechs Stellen ergänzt (siehe Abschnitt 4).
 1. `rig.js` liefert Geometrie, `avatar-engine.js` lädt die elf PNG-Ebenen.
 2. Bei jeder Größenänderung werden die Ebenen **einmalig** in die
    Zielauflösung vorskaliert. Pro Bild wird danach 1:1 geblittet.
-3. Pro Bild: Körper → Unterarm → Hand → Kopf → Augäpfel/Iris → Brauen → Mund.
+3. Pro Bild: Körper → Unterarm → Hand → Kopfbasis → Iris → geschlossenes Lid
+   (nur beim Blinzeln) → Brauen → Mund.
 4. Die Gesichtsteile bewegen sich relativ zum Kopf (Parallaxe). Das erzeugt
    bei Kopfdrehungen den räumlichen Eindruck, ohne 3D-Modell.
 
@@ -125,15 +147,17 @@ der eingebetteten WebP-Grafik der V8-Sicherung extrahiert.
 |---|---|---|
 | `torso` | Shirt, Schultern, ruhender Arm, Lanyard; Hals und Shirt hinter Kopf und Arm rekonstruiert | Atmung, Gewichtsverlagerung |
 | `forearm`, `hand` | erhobener Unterarm und Hand, am Handgelenk getrennt mit Überlappung | Drehung um Ellbogen bzw. Handgelenk |
-| `head_base` | Kopf und Haar; Augen, Brauen und Mund herausretuschiert (Hautfeld per Diffusion aus echten Hautpixeln) | Nicken, Drehen, Neigen |
-| `sclera_l/r` | Augapfel mit Wimpern, Iris herausretuschiert | Lidschluss |
-| `iris_l/r` | Iris mit Glanzlicht | Blickrichtung |
-| `brow_l/r` | Brauen, nur über ihre Dunkelheit freigestellt | Heben, Neigen |
+| `head_base` | Kopf und Haar **mit allen Originaldetails**; ersetzt sind nur Brauen, Iris und Mund. Das Augenweiß hinter der Iris stammt aus echten Sklera-Pixeln, Haut hinter Brauen und Mund aus echten Hautpixeln (Diffusion) | Nicken, Drehen, Neigen |
+| `iris_l/r` | Iris mit Glanzlicht, exakt auf die Lidspalte beschnitten | Blickrichtung |
+| `brow_l/r` | Brauenhaare, über ihre Dunkelheit freigestellt – gleiche Maske wie die Retusche | Heben, Neigen |
+| `apmask_l/r` | weiche Maske der Lidspalte (nur Alpha). Begrenzt das gezeichnete geschlossene Lid, damit keine harte Kante entsteht | Lidschluss |
 | `mouth_joy` | Originalmund als Referenz. **Wird zur Laufzeit nicht gezeichnet** – der Mund entsteht vektoriell. | – |
 
-Die Zerlegung ist verlustfrei: wieder übereinandergelegt ergeben die Ebenen
-die Originalillustration (mittlere Abweichung 1,6 von 765 möglichen
-Farbstufen).
+Die Zerlegung ist verlustarm: in Ruhestellung übereinandergelegt ergeben die
+Ebenen im Augen- und Brauenbereich die Originalillustration (mittlere
+Abweichung 4,5 von 765 möglichen Farbstufen). Abweichend ist nur der Mund –
+dort ersetzt die vektorielle Zeichnung bewusst das offene Lächeln des
+Standbildes.
 
 Vermessene Geometrie (Pivots, Augen-, Brauen- und Mundlage) steht als
 Konstanten oben in `build_rig.py` und landet in `rig.js`. Wird die
@@ -188,24 +212,53 @@ Die bestehende Tippanimation gibt ein Zeichen nach dem anderen aus. Jedes
 Zeichen wird über `rig.speakGlyph()` auf eines von elf Visemen abgebildet
 (`rest, M, F, A, E, I, O, U, C, S, L`) – mit Tabellen für lateinische,
 kyrillische und arabische Schrift und einem Rückfall für alles andere.
-Damit der Mund nicht im Zeichentakt flackert, lösen Vokale und Satzzeichen
-immer aus, Konsonanten nur außerhalb einer Sperre von 75 ms: das ergibt
-Silben- statt Zeichentempo. Satzzeichen führen auf `rest` und ein kleines
-Nicken – daraus entstehen die Sprechpausen.
+Gemessene Abdeckung über alle zwölf Sprachen: 98–100 % der Buchstaben.
 
-Der Mund wird aus den fünf Mundparametern gezeichnet: Mundhöhle, Oberzähne
-mit Verlauf, angedeutete Unterzähne und Zunge bei weiter Öffnung,
-Unterlippe mit Glanzlicht, Oberlippe, Mundwinkel. Weil die Parameter
-gefedert sind, entstehen **weiche Übergänge** zwischen den Mundformen statt
-harter Bildwechsel. Im Ruhezustand ergibt sich ein geschlossenes bis leicht
-geöffnetes Lächeln, dessen Breite und Öffnung am Ausdruck hängen.
+Damit der Mund nicht im Zeichentakt flackert, lösen Vokale und Satzzeichen
+immer aus, Konsonanten nur außerhalb einer Sperre von 75 ms – das ergibt
+Silben- statt Zeichentempo. Konsonanten werden zusätzlich nur zu rund 70 %
+der Zielform gefahren (Koartikulation), Vokale zu rund 90 %. Satzzeichen
+führen auf `rest` und ein kleines Nicken; daraus entstehen die Sprechpausen.
+Die Mundparameter sind gefedert (Eigenfrequenz 19–25, kritisch gedämpft),
+sodass **weiche Übergänge** statt harter Bildwechsel entstehen.
+
+Gezeichnet wird in dieser Reihenfolge, jeweils an den Kanten exakt
+aneinander anschließend – dadurch sind Überlagerungen ausgeschlossen:
+
+1. weicher Schatten unter der Unterlippe (setzt den Mund ins Kinn),
+2. **eine** geschlossene Lippensilhouette mit Farbverlauf,
+3. Oberlippe als dunklerer Bereich innerhalb derselben Silhouette,
+4. Mundhöhle zwischen den beiden Innenkanten; darin Oberzähne (blenden erst
+   ab einer Öffnung von rund 2,6 px ein), angedeutete Zunge und Gaumenschatten,
+5. Glanzlicht der Unterlippe,
+6. bei `f`/`w`/`v` die Oberzähne auf der Unterlippe,
+7. weicher Saum und zarte Innenkontur,
+8. Mundwinkel als weiche Vertiefungen.
+
+Die maximale Öffnung liegt bei 15,5 px (Version 9: 24,5 px) – bewusst
+zurückgenommen, damit nichts übertrieben wirkt. Im Ruhezustand ergibt sich
+ein geschlossener Mund mit feiner Lippenlinie, dessen Breite und
+Mundwinkel am Ausdruck hängen.
+
+Der fertige Mund wird in einen kleinen Zwischenpuffer gezeichnet, dort
+einmal minimal weichgezeichnet (0,34 px) und als Bild eingesetzt. Dadurch
+fügt er sich in die gemalte Oberfläche der Illustration ein, statt als
+Vektorgrafik aufzuliegen. Der Puffer wird nur neu erzeugt, wenn sich die
+Mundform merklich geändert hat.
 
 ### Lidschluss
 
-Der Augapfel wird nicht gestaucht, sondern von oben beschnitten; darunter
-liegt die retuschierte Hautbasis. Auf der Lidkante wird beim Schließen eine
-Wimpernlinie eingeblendet, die der Neigung des jeweiligen Auges folgt. Die
-Iris wandert beim Schließen minimal nach oben.
+Der Lidschluss wird **gezeichnet**, nicht aus Bildteilen zusammengesetzt:
+eine Hautfläche mit Farbverlauf zwischen zwei am Original gemessenen
+Hauttönen (oberhalb und unterhalb der Lidspalte), darüber eine feine
+Lidfalte und die Wimpernkante in der gemessenen Wimpernfarbe. Die Kante
+folgt der Neigung des jeweiligen Auges und wandert von der oberen Lidkante
+nach unten. Das Ganze entsteht in einem Zwischenpuffer und wird über
+`apmask_l/r` weich auf die Lidspalte begrenzt – deshalb bleibt kein
+sichtbarer Rand und keine „Blase“ zurück. Die Iris wandert beim Schließen
+minimal nach oben.
+
+---
 
 ---
 
@@ -246,36 +299,54 @@ Geprüft und bestätigt:
   reiner Syntaxtest genügte nicht.
 * **Begrüßungsanimation:** Winken läuft beim Öffnen ab.
 * **Mundbewegungen:** Bildfolge im Abstand von 110 ms zeigt wechselnde
-  Mundformen synchron zum fließenden Text
-  (`tools/avatar-build/viseme-test.html` zeigt alle elf Formen einzeln).
-* **Blinzeln:** vier Lidstellungen (0 %, 30 %, 60 %, 85 %) einzeln geprüft.
+  Mundformen synchron zum fließenden Text; alle elf Formen zusätzlich
+  einzeln bei siebenfacher Vergrößerung geprüft
+  (`tools/avatar-build/mouth-lab.html`), dazu eine Reihe mit steigender
+  Öffnung, um harte Sprünge auszuschließen.
+* **Augenbereich:** Blick in sechs Extremstellungen (links, rechts, oben,
+  unten, zwei Diagonalen) bei 2-facher Pixeldichte vergrößert geprüft –
+  kein dunkles oder blasenförmiges Element mehr, Wimpern bleiben intakt.
+* **Blinzeln:** sechs Lidstellungen (0 %, 15 %, 35 %, 60 %, 80 %, 100 %)
+  einzeln geprüft; geschlossenes Auge ohne Rand und ohne Doppelkontur.
+* **Augenbrauen:** Ruhestellung pixelgenau gegen das Original verglichen
+  (mittlere Abweichung 4,5 von 765), angehoben und geneigt geprüft – keine
+  doppelten Brauen, keine stehengebliebenen Schatten.
 * **Handgesten:** Winken, Zeigen, Nachdenken, Jubeln, Verabschieden.
 * **Unterschiedliche Gesichtsausdrücke:** sechs Sätze, einzeln abgebildet
   (`tools/avatar-build/preview.html`).
 * **Wechselnde Gesprächsstile:** unverändert aus V8, sechs Stile rotieren.
-* **Sprachwechsel:** de, en, tr, ar, pl, ru durchgeschaltet; Arabisch setzt
-  `dir="rtl"`; Flaggen und Landessprachen stehen weiterhin in der Auswahl.
+* **Sprachwechsel:** alle zwölf Sprachen durchgeschaltet; Visem-Abdeckung
+  98–100 % der Buchstaben je Sprache; Arabisch setzt `dir="rtl"`; Flaggen
+  und Landessprachen stehen weiterhin in der Auswahl; keine JS-Fehler.
 * **Google-Pixel-Priorisierung:** Pixel steht mittig, ist als „Unsere
   Empfehlung“ markiert und vorausgewählt; Samsung und Xiaomi daneben.
   Budgetgrenze greift unverändert.
 * **Versicherung, Zubehör, Zusammenfassung, Testübergabe:** durchlaufen,
   Bestätigungstext erscheint.
+* **Große Darstellung / Vollbild:** 2560 × 1440 (Canvas 1104 × 1186) und
+  1920 × 1200 bei doppelter Pixeldichte (Canvas 1418 × 1656) geprüft – das
+  Gesicht bleibt auch stark vergrößert sauber.
+* **Kleine Darstellung:** 1024 × 768 bei doppelter Pixeldichte.
 * **Reduzierte Bewegungen:** mit `prefers-reduced-motion: reduce` startet die
   Animationsschleife nicht; die Figur steht in Ruhehaltung.
 * **Schalter „Animation an/aus“:** stoppt und startet die Schleife.
+* **Rückfallebene:** wird `avatar/rig.js` blockiert, erscheint wieder das
+  Standbild und die Beratung läuft ohne JS-Fehler weiter.
 
-**Leistung** (Chrome, Canvas 1160 × 1306):
+**Leistung** (Chrome, Canvas 1160 × 1306, reine Zeichenzeit pro Bild):
 
-| CPU-Drosselung | reine Zeichenzeit pro Bild |
-|---|---|
-| keine | 0,1 ms |
-| 4× (Tablet-Nähe) | 0,6 ms |
-| 6× | 0,6 ms |
+| CPU-Drosselung | Ruhe / Zuhören | Sprechen (Mund ändert sich jedes Bild) |
+|---|---|---|
+| keine | 0,2 ms | 0,7 ms |
+| 4× (Tablet-Nähe) | 1,3 ms | 4,0 ms |
+| 6× | 2,7 ms | 5,5 ms |
 
-Die Engine kostet damit unter 1 % eines 60-Hz-Bildbudgets. Zusätzlich
-drosselt sie sich selbst auf 30 bzw. 20 Bilder/s, falls ein Gerät länger als
-11 bzw. 22 ms pro Bild braucht. Die Gerätepixeldichte ist auf 1,75
-gedeckelt. Übertragene Animationsdateien: 351 KB, alle lokal.
+Auch im ungünstigsten Fall bleibt die Engine unter einem Drittel des
+Bildbudgets bei 60 Hz. Zusätzlich drosselt sie sich selbst auf 30 bzw. 20
+Bilder/s, falls ein Gerät länger als 11 bzw. 22 ms pro Bild braucht. Die
+Gerätepixeldichte ist auf 1,75 gedeckelt, die Ebenen werden einmalig in
+Zielauflösung vorskaliert. Übertragene Animationsdateien: rund 350 KB,
+alle lokal.
 
 ---
 
@@ -291,9 +362,11 @@ gedeckelt. Übertragene Animationsdateien: 351 KB, alle lokal.
    misst im Original nur rund 56 × 32 px. Der gezeichnete Mund ist darauf
    abgestimmt, wirkt bei sehr starker Vergrößerung aber etwas glatter als
    das Original.
-3. **Geschlossene Augen.** Über dem geschlossenen Lid bleibt ein weicher
-   Hautschatten aus der Retusche sichtbar. Bei 170 ms Lidschluss fällt das
-   nicht auf, bei starkem Zoom schon.
+3. **Gezeichneter Mund.** Der Mund ist keine Bildebene, sondern wird pro
+   Bild gezeichnet. Das ist die Voraussetzung für weiche Übergänge, bedeutet
+   aber: er trifft den Pinselduktus der Illustration nur näherungsweise. Bei
+   sehr starker Vergrößerung wirkt er etwas glatter als der Rest des
+   Gesichts. Die leichte Weichzeichnung gleicht das weitgehend aus.
 4. **Ruhender Arm.** Der linke Arm der Beraterin (im Bild rechts unten) ist
    am Bildrand abgeschnitten und bleibt deshalb unbewegt. Nur der erhobene
    Arm ist beweglich.
@@ -343,6 +416,10 @@ neuen Koordinaten setzen und das Skript laufen lassen.
 * Echte Kopfdrehung über Mehrfachansichten statt Parallaxe.
 * Phonetische statt buchstabenbasierter Visem-Zuordnung, falls die
   Lippensynchronität bei Arabisch und Ukrainisch stören sollte.
+* Mund als gemalte Bildebenen statt Vektorzeichnung – lohnt sich erst,
+  wenn die Mundformen als Bilddateien im Stil der Illustration vorliegen
+  (siehe Dateiliste oben: elf Mundformen, freigestellt, jeweils rund
+  120 × 90 px bei gleicher Beleuchtung).
 * Sprachausgabe-Vorauswahl je Standort (welche Stimmen auf den Tablets
   tatsächlich installiert sind) – erst nach einem Gerätetest sinnvoll.
 * Produktdaten gegen echte Tarife und Geräte tauschen; bisher Testdaten.
@@ -364,5 +441,13 @@ neuen Koordinaten setzen und das Skript laufen lassen.
 * Ebenen ändern: immer über `tools/avatar-build/build_rig.py`, nie die PNGs
   von Hand bearbeiten – sonst geht die Reproduzierbarkeit verloren.
 * Prüfseiten lokal öffnen: `python3 -m http.server` im Repository-Wurzel­
-  verzeichnis, dann `/tools/avatar-build/preview.html` und
-  `/tools/avatar-build/viseme-test.html`.
+  verzeichnis, dann `/tools/avatar-build/preview.html` (Szenen),
+  `/tools/avatar-build/viseme-test.html` (Mundformen, Lidstellungen, Blick,
+  Brauen) und `/tools/avatar-build/mouth-lab.html` (Mund stark vergrößert).
+* Mundform ändern: ausschließlich in `Avatar.prototype._mouth`. Die
+  Reihenfolge der acht Zeichenschritte nicht vertauschen – sie verhindert
+  die Überlagerungen, die es in Version 9 gab.
+* Augenbereich ändern: Lidspalte, Iris und Brauen sind in `build_rig.py`
+  unter „Vermessene Geometrie“ als Polygone und Saatpunkte hinterlegt.
+  Sprite und Retusche müssen immer dieselbe Maske benutzen, sonst entstehen
+  wieder Doppelkonturen.

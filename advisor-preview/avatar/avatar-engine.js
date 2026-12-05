@@ -65,17 +65,17 @@
    * bite   0..1  Oberzähne auf Unterlippe (f, w)
    */
   var VIS = {
-    rest: { open: 0.00, wide: 0.15, round: 0.05, press: 0.00, bite: 0 },
-    M: { open: 0.00, wide: 0.05, round: 0.10, press: 1.00, bite: 0 },
-    F: { open: 0.14, wide: 0.30, round: 0.05, press: 0.20, bite: 1 },
-    A: { open: 0.92, wide: 0.22, round: 0.10, press: 0, bite: 0 },
-    E: { open: 0.50, wide: 0.88, round: 0.00, press: 0, bite: 0 },
-    I: { open: 0.30, wide: 1.00, round: 0.00, press: 0, bite: 0 },
-    O: { open: 0.66, wide: -0.40, round: 0.80, press: 0, bite: 0 },
-    U: { open: 0.30, wide: -0.80, round: 1.00, press: 0, bite: 0 },
-    C: { open: 0.36, wide: 0.55, round: 0.05, press: 0, bite: 0 },  // Konsonant
-    S: { open: 0.16, wide: 0.75, round: 0.00, press: 0, bite: 0 },  // Zischlaut
-    L: { open: 0.46, wide: 0.50, round: 0.05, press: 0, bite: 0 }   // l, n, t, d
+    rest: { open: 0.00, wide: 0.12, round: 0.06, press: 0.00, bite: 0 },
+    M: { open: 0.00, wide: 0.04, round: 0.12, press: 1.00, bite: 0 },
+    F: { open: 0.12, wide: 0.28, round: 0.04, press: 0.25, bite: 1 },
+    A: { open: 0.72, wide: 0.20, round: 0.08, press: 0, bite: 0 },
+    E: { open: 0.40, wide: 0.80, round: 0.00, press: 0, bite: 0 },
+    I: { open: 0.24, wide: 0.96, round: 0.00, press: 0, bite: 0 },
+    O: { open: 0.52, wide: -0.42, round: 0.78, press: 0, bite: 0 },
+    U: { open: 0.26, wide: -0.78, round: 1.00, press: 0, bite: 0 },
+    C: { open: 0.28, wide: 0.48, round: 0.06, press: 0, bite: 0 },
+    S: { open: 0.14, wide: 0.70, round: 0.00, press: 0, bite: 0 },
+    L: { open: 0.36, wide: 0.44, round: 0.05, press: 0, bite: 0 }
   };
 
   var LATIN = {
@@ -142,7 +142,7 @@
     this.reduced = false;
     this.dpr = 1;
     this.maxDpr = opts.maxDpr || 1.75;
-    this.cache = null; this.cacheScale = 0;
+    this.cache = null; this.cacheScale = 0; this.lidBuf = {};
     this.renderMs = 8; this.minFrame = 0; this.acc = 0;
     this.t = 0;
     this.noise = new Noise(7);
@@ -161,9 +161,9 @@
       gazeX: new Spring(0.18, 22, 0.85), gazeY: new Spring(0.02, 22, 0.85),
       browRaise: new Spring(0.14, 12, 0.95), browTilt: new Spring(0, 12, 0.95),
       smile: new Spring(0.72, 11, 0.95), squint: new Spring(0.08, 12, 0.95),
-      mOpen: new Spring(0, 34, 0.82), mWide: new Spring(0.15, 26, 0.90),
-      mRound: new Spring(0.05, 24, 0.90), mPress: new Spring(0, 28, 0.90),
-      mBite: new Spring(0, 28, 0.90),
+      mOpen: new Spring(0, 25, 0.95), mWide: new Spring(0.12, 20, 1.00),
+      mRound: new Spring(0.06, 19, 1.00), mPress: new Spring(0, 22, 1.00),
+      mBite: new Spring(0, 22, 1.00),
       armAngle: new Spring(0, 26, 0.75), handAngle: new Spring(0, 30, 0.70),
       armLift: new Spring(0, 9, 0.90)
     };
@@ -241,6 +241,7 @@
     if (this.cacheScale && Math.abs(sc - this.cacheScale) / this.cacheScale < 0.04) return;
     this.cacheScale = sc;
     this.cache = {};
+    this.lidBuf = {};
     for (var n in RIG.layers) {
       var L = RIG.layers[n], im = this.images[n];
       if (!im) continue;
@@ -349,7 +350,7 @@
     if (!vowel && this.visemeCool > 0) return;
     this.visemeCool = vowel ? 0.055 : 0.075;
     /* leichte Variation, damit nicht jede Silbe identisch aussieht */
-    var s = key === 'rest' ? 1 : 0.82 + Math.random() * 0.24;
+    var s = key === 'rest' ? 1 : (vowel ? 0.88 : 0.70) + Math.random() * 0.16;
     this.applyViseme(key, s);
     this.visemeHold = key === 'rest' ? 0.16 : 0.1;
     if (key === 'rest') { this.p.headPitch.target = (EXPR[this.expr] || EXPR.warm).headPitch + 0.05; }
@@ -484,9 +485,9 @@
     }
     if (!this.speaking && this.visemeHold <= 0) {
       /* geschlossenes, freundliches Lächeln im Ruhezustand */
-      p.mOpen.target = 0.03 + this.p.smile.v * 0.30;
-      p.mWide.target = 0.20 + this.p.smile.v * 0.58;
-      p.mRound.target = 0.04; p.mPress.target = 0; p.mBite.target = 0;
+      p.mOpen.target = 0.02 + this.p.smile.v * 0.13;
+      p.mWide.target = 0.16 + this.p.smile.v * 0.50;
+      p.mRound.target = 0.05; p.mPress.target = 0; p.mBite.target = 0;
     }
 
     for (var k in p) if (p[k] instanceof Spring) p[k].step(dt);
@@ -558,7 +559,7 @@
     this._eye(ctx, 'r', fx, fy);
     this._brow(ctx, 'l', fx, fy);
     this._brow(ctx, 'r', fx, fy);
-    this._mouth(ctx, fx * 1.15, fy * 1.2);
+    this._mouthLayer(ctx, fx * 1.15, fy * 1.2);
 
     ctx.restore();
     ctx.restore();
@@ -571,69 +572,174 @@
     ctx.drawImage(im, L.x + (dx || 0), L.y + (dy || 0), L.w, L.h);
   };
 
+  /* Lidspalte als weiche geschlossene Kurve (Clip für Iris und Lid). */
+  Avatar.prototype._aperture = function (ctx, F, grow) {
+    var p = F.aperture, n = p.length, i, g = grow || 0;
+    var cx = 0, cy = 0;
+    for (i = 0; i < n; i++) { cx += p[i][0]; cy += p[i][1]; }
+    cx /= n; cy /= n;
+    var q = [];
+    for (i = 0; i < n; i++) {
+      q.push([cx + (p[i][0] - cx) * (1 + g), cy + (p[i][1] - cy) * (1 + g)]);
+    }
+    ctx.beginPath();
+    ctx.moveTo((q[n - 1][0] + q[0][0]) / 2, (q[n - 1][1] + q[0][1]) / 2);
+    for (i = 0; i < n; i++) {
+      var a = q[i], b = q[(i + 1) % n];
+      ctx.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    }
+    ctx.closePath();
+  };
+
   Avatar.prototype._eye = function (ctx, side, fx, fy) {
     var F = RIG.face[side === 'l' ? 'eyeL' : 'eyeR'];
     var open = clamp((side === 'l' ? this.p.eyeOpenL.v : this.p.eyeOpenR.v), 0, 1);
-    var cx = F.c[0], top = F.lidTop, bot = F.lidBottom, hw = F.r[0] * 1.22;
-    var tilt = Math.tan((F.rot || 0) * Math.PI / 180) * hw;
-    var lidY = top + (bot - top - 1.2) * (1 - open);
-    var gx = this.p.gazeX.v * 2.3, gy = this.p.gazeY.v * 1.7;
+    var gx = this.p.gazeX.v * 2.0, gy = this.p.gazeY.v * 1.4;
 
     ctx.save();
     ctx.translate(fx, fy);
-    /* Lidschluss: Apertur von oben schließen, darunter liegt die Hautbasis */
-    ctx.beginPath();
-    ctx.moveTo(cx - hw, lidY + 2.6 + tilt);
-    ctx.quadraticCurveTo(cx, lidY - 2.4, cx + hw, lidY + 0.8 - tilt);
-    ctx.lineTo(cx + hw, bot + 12);
-    ctx.lineTo(cx - hw, bot + 12);
-    ctx.closePath();
+
+    /* Iris folgt dem Blick, bleibt aber in der Lidspalte. */
     ctx.save();
+    this._aperture(ctx, F, 0.04);
     ctx.clip();
-    this._img(ctx, 'sclera_' + side);
-    this._img(ctx, 'iris_' + side, gx, gy - (1 - open) * 2.2);
+    this._img(ctx, 'iris_' + side, gx, gy - (1 - open) * 1.8);
     ctx.restore();
 
-    /* Wimpernlinie auf der Lidkante, nur beim Schließen eingeblendet */
-    if (open < 0.99) {
-      var a = clamp((1 - open) * 2.6, 0, 1);
-      ctx.globalAlpha = a;
-      ctx.strokeStyle = '#3b2019';
-      ctx.lineWidth = 2.1;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(cx - hw * 0.95, lidY + 2.4 + tilt * 0.95);
-      ctx.quadraticCurveTo(cx, lidY - 2.0, cx + hw * 0.95, lidY + 0.9 - tilt * 0.95);
-      ctx.stroke();
-      ctx.globalAlpha = a * 0.33;
-      ctx.strokeStyle = '#c98f6d';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(cx - hw * 0.8, lidY + 4.2 + tilt * 0.8);
-      ctx.quadraticCurveTo(cx, lidY + 0.4, cx + hw * 0.8, lidY + 2.8 - tilt * 0.8);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
+    /* Geschlossenes Lid: vektoriell gezeichnet, über eine weiche Maske
+     * der Lidspalte eingeblendet – dadurch kein sichtbarer Rand. */
+    if (open < 0.985) this._lid(ctx, side, F, open);
     ctx.restore();
+  };
+
+
+  Avatar.prototype._lid = function (ctx, side, F, open) {
+    var MK = RIG.layers['apmask_' + side], mimg = this.images['apmask_' + side];
+    if (!MK || !mimg) return;
+    var sc = this.cacheScale || 1;
+    var key = side;
+    var buf = this.lidBuf[key];
+    var bw = Math.max(2, Math.ceil(MK.w * sc)), bh = Math.max(2, Math.ceil(MK.h * sc));
+    if (!buf || buf.cv.width !== bw || buf.cv.height !== bh) {
+      var cv = document.createElement('canvas');
+      cv.width = bw; cv.height = bh;
+      buf = this.lidBuf[key] = { cv: cv, g: cv.getContext('2d') };
+    }
+    var g = buf.g;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, bw, bh);
+    g.setTransform(sc, 0, 0, sc, -MK.x * sc, -MK.y * sc);
+
+    var L = F.apLeft, R = F.apRight;
+    var cx = (L[0] + R[0]) / 2, hw = Math.max(4, (R[0] - L[0]) / 2);
+    var tilt = (R[1] - L[1]) / (R[0] - L[0]);
+    var t = 1 - open;
+    var lidY = F.apTop - 1.5 + (F.apBottom - F.apTop + 3.5) * t;
+    var edge = function (x) {
+      var u = (x - cx) / hw;
+      return lidY + tilt * (x - cx) + 1.7 * (1 - u * u);
+    };
+
+    g.beginPath();
+    g.moveTo(MK.x - 2, MK.y - 2);
+    g.lineTo(MK.x + MK.w + 2, MK.y - 2);
+    g.lineTo(MK.x + MK.w + 2, edge(MK.x + MK.w + 2));
+    g.quadraticCurveTo(cx, edge(cx) + 1.9, MK.x - 2, edge(MK.x - 2));
+    g.closePath();
+    var grad = g.createLinearGradient(0, F.apTop - 4, 0, F.apBottom + 4);
+    grad.addColorStop(0, 'rgb(' + F.lidColTop.join(',') + ')');
+    grad.addColorStop(1, 'rgb(' + F.lidColBot.join(',') + ')');
+    g.fillStyle = grad;
+    g.fill();
+
+    /* Lidfalte */
+    g.globalAlpha = 0.14 * Math.min(1, t * 2.2);
+    g.strokeStyle = 'rgb(' + F.lashCol.join(',') + ')';
+    g.lineWidth = 1.1;
+    g.beginPath();
+    g.moveTo(L[0] + 1, edge(L[0] + 1) - 3.6);
+    g.quadraticCurveTo(cx, edge(cx) - 1.8, R[0] - 1, edge(R[0] - 1) - 3.6);
+    g.stroke();
+
+    /* Wimpernkante */
+    g.globalAlpha = Math.min(1, t * 3.2);
+    g.lineCap = 'round';
+    g.lineWidth = 1.4 + 1.0 * t;
+    g.beginPath();
+    g.moveTo(L[0] - 0.5, edge(L[0] - 0.5));
+    g.quadraticCurveTo(cx, edge(cx) + 2.2, R[0] + 0.5, edge(R[0] + 0.5));
+    g.stroke();
+    g.globalAlpha = 1;
+
+    /* weiche Begrenzung auf die Lidspalte */
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(mimg, MK.x, MK.y, MK.w, MK.h);
+    g.globalCompositeOperation = 'source-over';
+
+    ctx.drawImage(buf.cv, MK.x, MK.y, MK.w, MK.h);
   };
 
   Avatar.prototype._brow = function (ctx, side, fx, fy) {
     var raise = this.p.browRaise.v, tilt = this.p.browTilt.v * (side === 'l' ? 1 : -1);
-    var F = RIG.face[side === 'l' ? 'browL' : 'browR'];
-    var px = F.poly.reduce(function (s, q) { return s + q[0]; }, 0) / F.poly.length;
-    var py = F.poly.reduce(function (s, q) { return s + q[1]; }, 0) / F.poly.length;
+    var L = RIG.layers['brow_' + side];
+    if (!L) return;
+    var px = L.x + L.w / 2, py = L.y + L.h * 0.62;
     ctx.save();
-    ctx.translate(fx, fy - raise * 3.2);
+    ctx.translate(fx, fy - raise * 2.8);
     ctx.translate(px, py);
-    ctx.rotate(tilt * 0.10);
+    ctx.rotate(tilt * 0.085);
     ctx.translate(-px, -py);
     this._img(ctx, 'brow_' + side);
     ctx.restore();
   };
 
-  /* ------------------------------------------------- prozeduraler Mund */
+
+  /* Mund in einen kleinen Puffer zeichnen, dort einmal leicht weichzeichnen
+   * und als fertiges Bild einsetzen. Das kostet pro Bild nur eine kleine
+   * Filteroperation und fügt den Mund in die gemalte Oberfläche ein. */
+  Avatar.prototype._mouthLayer = function (ctx, fx, fy) {
+    if (this.canBlur === undefined) {
+      try {
+        var probe = document.createElement('canvas').getContext('2d');
+        probe.filter = 'blur(1px)';
+        this.canBlur = (probe.filter === 'blur(1px)');
+      } catch (e) { this.canBlur = false; }
+    }
+    if (!this.canBlur) { this._mouth(ctx, fx, fy); return; }
+    var M = RIG.face.mouth, p = this.p;
+    var R = { x: M.c[0] - 52, y: M.c[1] - 34, w: 104, h: 70 };
+    var sc = this.cacheScale || 1;
+    var bw = Math.max(4, Math.ceil(R.w * sc)), bh = Math.max(4, Math.ceil(R.h * sc));
+    var buf = this.mouthBuf;
+    if (!buf || buf.a.width !== bw || buf.a.height !== bh) {
+      var a = document.createElement('canvas'), b = document.createElement('canvas');
+      a.width = b.width = bw; a.height = b.height = bh;
+      buf = this.mouthBuf = { a: a, b: b, ga: a.getContext('2d'), gb: b.getContext('2d'), sig: '' };
+    }
+    /* Nur neu zeichnen, wenn sich die Mundform merklich geändert hat. */
+    var sig = [p.mOpen.v, p.mWide.v, p.mRound.v, p.mPress.v, p.mBite.v, p.smile.v]
+      .map(function (v) { return Math.round(v * 60); }).join(',');
+    if (sig !== buf.sig) {
+      buf.sig = sig;
+      var ga = buf.ga, gb = buf.gb;
+      ga.setTransform(1, 0, 0, 1, 0, 0); ga.clearRect(0, 0, bw, bh);
+      ga.setTransform(sc, 0, 0, sc, -R.x * sc, -R.y * sc);
+      this._mouth(ga, 0, 0);
+      gb.setTransform(1, 0, 0, 1, 0, 0); gb.clearRect(0, 0, bw, bh);
+      gb.filter = 'blur(' + (0.34 * sc).toFixed(2) + 'px)';
+      gb.drawImage(buf.a, 0, 0);
+      gb.filter = 'none';
+    }
+    ctx.drawImage(buf.b, R.x + fx, R.y + fy, R.w, R.h);
+  };
+
+  /* ------------------------------------------------- prozeduraler Mund
+   * Eine einzige geschlossene Lippensilhouette, darin nacheinander
+   * Oberlippe, Mundhöhle, Zähne und Glanzlicht. Dadurch können sich
+   * keine Formen überlagern, egal wie weit der Mund geöffnet ist.
+   */
   Avatar.prototype._mouth = function (ctx, fx, fy) {
-    var P = RIG.palette, M = RIG.face.mouth, p = this.p;
+    var M = RIG.face.mouth, p = this.p;
     var open = clamp(p.mOpen.v, 0, 1);
     var wide = clamp(p.mWide.v, -1, 1);
     var round = clamp(p.mRound.v, 0, 1);
@@ -645,124 +751,220 @@
     ctx.translate(M.c[0] + fx, M.c[1] + fy);
     ctx.rotate(M.rot * Math.PI / 180);
 
-    var hw = (M.w / 2) * (0.70 + 0.30 * (wide * 0.5 + 0.5)) * (1 - 0.34 * round);
-    hw *= 1 + smile * 0.07;
-    var gap = 24.5 * open * (1 - press * 0.9);
-    var inTop = -gap * 0.38;
-    var inBot = gap * 0.62;
-    var cornerY = -4.4 * smile + press * 0.6;
-    var upOut = inTop - 3.6 - 1.8 * round - press * 0.6;
-    var loOut = inBot + 5.4 + 2.4 * round + press * 0.5;
+    var hw = (M.w / 2) * (0.76 + 0.24 * (wide * 0.5 + 0.5)) *
+             (1 - 0.28 * round) * (1 + 0.05 * smile);
+    var gap = 15.5 * open * (1 - 0.85 * press);
+    var iT = -gap * 0.40, iB = gap * 0.60;
+    var cY = -4.8 * smile;
+    var tU = 4.8 + 1.4 * round + 0.6 * press - 1.0 * open;
+    var tL = 6.4 + 1.9 * round + 0.7 * press - 0.7 * open;
+    var uO = iT - tU, lO = iB + tL;
 
-    function lipPath(yOuter, yInner, bow) {
-      ctx.beginPath();
-      ctx.moveTo(-hw, cornerY);
-      ctx.bezierCurveTo(-hw * 0.52, yOuter - bow, -hw * 0.18, yOuter, 0, yOuter + bow * 0.55);
-      ctx.bezierCurveTo(hw * 0.18, yOuter, hw * 0.52, yOuter - bow, hw, cornerY);
-      ctx.bezierCurveTo(hw * 0.5, yInner * 0.82 + cornerY * 0.2, hw * 0.2, yInner, 0, yInner);
-      ctx.bezierCurveTo(-hw * 0.2, yInner, -hw * 0.5, yInner * 0.82 + cornerY * 0.2, -hw, cornerY);
-      ctx.closePath();
+    /* Konturhilfen: Lippen laufen zu den Mundwinkeln hin schlank aus. */
+    function upperOuter() {                      /* links -> rechts */
+      ctx.bezierCurveTo(-hw * 0.70, cY + (uO - cY) * 0.78,
+                        -hw * 0.40, uO, -hw * 0.15, uO + 0.25);
+      ctx.quadraticCurveTo(0, uO + 1.5, hw * 0.15, uO + 0.25);
+      ctx.bezierCurveTo(hw * 0.40, uO, hw * 0.70, cY + (uO - cY) * 0.78, hw, cY);
+    }
+    function lowerOuter() {                      /* rechts -> links */
+      ctx.bezierCurveTo(hw * 0.68, cY + (lO - cY) * 0.74,
+                        hw * 0.32, lO, 0, lO);
+      ctx.bezierCurveTo(-hw * 0.32, lO, -hw * 0.68, cY + (lO - cY) * 0.74, -hw, cY);
+    }
+    function innerTop(dir) {                     /* Bogen auf Höhe iT */
+      var y = Math.min(iT, cY - 0.3);
+      if (dir > 0) {
+        ctx.bezierCurveTo(-hw * 0.60, cY + (y - cY) * 0.8, -hw * 0.26, y, 0, y);
+        ctx.bezierCurveTo(hw * 0.26, y, hw * 0.60, cY + (y - cY) * 0.8, hw, cY);
+      } else {
+        ctx.bezierCurveTo(hw * 0.60, cY + (y - cY) * 0.8, hw * 0.26, y, 0, y);
+        ctx.bezierCurveTo(-hw * 0.26, y, -hw * 0.60, cY + (y - cY) * 0.8, -hw, cY);
+      }
+    }
+    function innerBot(dir) {
+      var y = Math.max(iB, cY + 0.3);
+      if (dir > 0) {
+        ctx.bezierCurveTo(-hw * 0.58, cY + (y - cY) * 0.8, -hw * 0.26, y, 0, y);
+        ctx.bezierCurveTo(hw * 0.26, y, hw * 0.58, cY + (y - cY) * 0.8, hw, cY);
+      } else {
+        ctx.bezierCurveTo(hw * 0.58, cY + (y - cY) * 0.8, hw * 0.26, y, 0, y);
+        ctx.bezierCurveTo(-hw * 0.26, y, -hw * 0.58, cY + (y - cY) * 0.8, -hw, cY);
+      }
     }
 
-    /* Mundhöhle */
-    if (gap > 0.6) {
-      ctx.beginPath();
-      ctx.moveTo(-hw * 0.96, cornerY);
-      ctx.quadraticCurveTo(0, inTop * 1.5, hw * 0.96, cornerY);
-      ctx.quadraticCurveTo(0, inBot * 1.45, -hw * 0.96, cornerY);
-      ctx.closePath();
-      ctx.fillStyle = P.inner;
-      ctx.fill();
-      ctx.save();
-      ctx.clip();
-      /* Oberzähne */
-      var th = Math.min(gap * 0.40, 5.4);
-      if (th > 0.8) {
-        var gr = ctx.createLinearGradient(0, inTop, 0, inTop + th);
-        gr.addColorStop(0, P.teeth); gr.addColorStop(1, P.teethShade);
-        ctx.fillStyle = gr;
-        ctx.beginPath();
-        ctx.moveTo(-hw, cornerY - 1);
-        ctx.quadraticCurveTo(0, inTop - 1.6, hw, cornerY - 1);
-        ctx.lineTo(hw * 0.92, cornerY + th);
-        ctx.quadraticCurveTo(0, inTop + th + 1.2, -hw * 0.92, cornerY + th);
-        ctx.closePath();
-        ctx.fill();
-      }
-      /* Zunge bei weit offenem Mund */
-      if (open > 0.5 && round < 0.55) {
-        ctx.fillStyle = P.tongue;
-        ctx.globalAlpha = Math.min(1, (open - 0.5) * 3);
-        ctx.beginPath();
-        ctx.ellipse(0, inBot * 0.72, hw * 0.62, gap * 0.26, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-      /* Unterzähne, nur angedeutet */
-      if (open > 0.62) {
-        ctx.fillStyle = P.teethShade;
-        ctx.globalAlpha = Math.min(0.85, (open - 0.62) * 3);
-        ctx.beginPath();
-        ctx.moveTo(-hw * 0.8, inBot - 1.4);
-        ctx.quadraticCurveTo(0, inBot + 1.6, hw * 0.8, inBot - 1.4);
-        ctx.lineTo(hw * 0.8, inBot + 2.6);
-        ctx.quadraticCurveTo(0, inBot + 4.4, -hw * 0.8, inBot + 2.6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-      ctx.restore();
-    }
-
-    /* Unterlippe */
-    var lg = ctx.createLinearGradient(0, inBot, 0, loOut);
-    lg.addColorStop(0, P.lipLower); lg.addColorStop(0.55, P.lipEdge); lg.addColorStop(1, P.skinShade);
-    ctx.fillStyle = lg;
-    lipPath(loOut, inBot - 0.3, -1.1);
-    ctx.fill();
-    /* Glanzlicht */
+    /* 1 – weicher Schatten unter der Unterlippe (setzt den Mund ins Kinn) */
     ctx.save();
-    ctx.globalAlpha = 0.30 * (1 - press * 0.5);
-    ctx.fillStyle = '#ffffff';
+    ctx.globalAlpha = 0.07 + 0.03 * open;
+    var sg = ctx.createLinearGradient(0, lO, 0, lO + 4.5);
+    sg.addColorStop(0, '#95503a'); sg.addColorStop(1, 'rgba(149,80,58,0)');
+    ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.ellipse(hw * 0.10, (inBot + loOut) / 2, hw * 0.34, (loOut - inBot) * 0.20, 0, 0, Math.PI * 2);
+    ctx.moveTo(-hw * 0.85, cY + 1.2);
+    ctx.bezierCurveTo(-hw * 0.45, lO + 4.2, hw * 0.45, lO + 4.2, hw * 0.85, cY + 1.2);
+    ctx.bezierCurveTo(hw * 0.45, lO + 0.6, -hw * 0.45, lO + 0.6, -hw * 0.85, cY + 1.2);
+    ctx.closePath();
     ctx.fill();
     ctx.restore();
 
-    /* Oberlippe */
-    var ug = ctx.createLinearGradient(0, upOut, 0, inTop);
-    ug.addColorStop(0, P.skinShade); ug.addColorStop(0.45, P.lipEdge); ug.addColorStop(1, P.lipUpper);
-    ctx.fillStyle = ug;
-    lipPath(upOut, inTop + 0.3, 1.5);
+    /* 2 – Lippenkörper als eine Silhouette */
+    ctx.beginPath();
+    ctx.moveTo(-hw, cY);
+    upperOuter();
+    lowerOuter();
+    ctx.closePath();
+    var body = ctx.createLinearGradient(0, iT - 0.5, 0, lO);
+    body.addColorStop(0, '#cb7c5f');
+    body.addColorStop(0.42, '#e59a7b');
+    body.addColorStop(0.84, '#d88a69');
+    body.addColorStop(1, '#c27356');
+    ctx.fillStyle = body;
     ctx.fill();
 
-    /* Oberzähne auf der Unterlippe (f, w, v) */
+    /* 3 – Oberlippe dunkler absetzen */
+    ctx.beginPath();
+    ctx.moveTo(-hw, cY);
+    upperOuter();
+    innerTop(-1);
+    ctx.closePath();
+    var ug = ctx.createLinearGradient(0, uO, 0, Math.min(iT, cY - 0.3));
+    ug.addColorStop(0, '#bd7560');
+    ug.addColorStop(0.5, '#a05c48');
+    ug.addColorStop(1, '#8d4f3c');
+    ctx.fillStyle = ug;
+    ctx.fill();
+    /* zarter Lichtsaum auf der Oberlippenkante */
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    ctx.strokeStyle = '#f2c3a6';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(-hw * 0.88, cY - 0.2);
+    ctx.bezierCurveTo(-hw * 0.4, uO + 0.4, hw * 0.4, uO + 0.4, hw * 0.88, cY - 0.2);
+    ctx.stroke();
+    ctx.restore();
+
+    /* 4 – Mundhöhle mit Zähnen */
+    if (gap > 0.8) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-hw, cY);
+      innerTop(1);
+      innerBot(-1);
+      ctx.closePath();
+      var cavA = clamp((gap - 0.8) / 3.0, 0, 1);
+      ctx.fillStyle = 'rgba(58,21,17,' + (0.35 + 0.65 * cavA).toFixed(3) + ')';
+      ctx.fill();
+      ctx.clip();
+      var th = Math.min(gap * 0.42, 4.8);
+      var tvis = clamp((gap - 2.6) / 1.8, 0, 1);
+      if (th > 0.7 && tvis > 0.02) {
+        ctx.globalAlpha = tvis;
+        var tg = ctx.createLinearGradient(0, iT - 0.5, 0, iT + th + 1.2);
+        tg.addColorStop(0, '#cdb8a9');
+        tg.addColorStop(0.32, '#efe7de');
+        tg.addColorStop(1, '#d6c3b4');
+        ctx.fillStyle = tg;
+        ctx.beginPath();
+        ctx.moveTo(-hw, cY - 1.6);
+        ctx.bezierCurveTo(-hw * 0.38, iT - 1.4, hw * 0.38, iT - 1.4, hw, cY - 1.6);
+        ctx.lineTo(hw * 0.88, cY + th);
+        ctx.bezierCurveTo(hw * 0.32, iT + th + 0.9, -hw * 0.32, iT + th + 0.9,
+                          -hw * 0.88, cY + th);
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      if (open > 0.45 && round < 0.5) {
+        ctx.globalAlpha = Math.min(0.85, (open - 0.45) * 2.4) * (1 - round * 2);
+        ctx.fillStyle = '#ab5248';
+        ctx.beginPath();
+        ctx.ellipse(0, iB * 0.72, hw * 0.52, Math.max(0.9, gap * 0.2), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      var ig = ctx.createLinearGradient(0, iT, 0, iT + Math.max(2, gap * 0.55));
+      ig.addColorStop(0, 'rgba(20,4,2,0.38)');
+      ig.addColorStop(1, 'rgba(20,4,2,0)');
+      ctx.fillStyle = ig;
+      ctx.fillRect(-hw, iT - 1, hw * 2, gap + 2);
+      ctx.restore();
+    } else {
+      /* geschlossener Mund: feine Lippenlinie */
+      ctx.save();
+      ctx.globalAlpha = 0.5 * (1 - gap);
+      ctx.strokeStyle = '#7b4030';
+      ctx.lineWidth = 0.85;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-hw * 0.95, cY + 0.15);
+      ctx.bezierCurveTo(-hw * 0.4, cY + 1.4, hw * 0.4, cY + 1.4, hw * 0.95, cY + 0.15);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* 5 – Glanzlicht der Unterlippe */
+    if (lO - iB > 2) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-hw, cY);
+      innerBot(1);
+      lowerOuter();
+      ctx.closePath();
+      ctx.clip();
+      ctx.globalAlpha = 0.22 * (1 - press * 0.4);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(hw * 0.06, (iB + lO) / 2 + 0.3, hw * 0.30,
+                  Math.max(0.7, (lO - iB) * 0.20), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* 6 – Zähne auf der Unterlippe (f, w, v) */
     if (bite > 0.05) {
       ctx.save();
-      ctx.globalAlpha = bite;
-      ctx.fillStyle = P.teeth;
+      ctx.globalAlpha = bite * 0.92;
+      ctx.fillStyle = '#efe7de';
       ctx.beginPath();
-      ctx.moveTo(-hw * 0.62, inTop + 0.4);
-      ctx.quadraticCurveTo(0, inTop - 0.8, hw * 0.62, inTop + 0.4);
-      ctx.lineTo(hw * 0.58, inTop + 3.2);
-      ctx.quadraticCurveTo(0, inTop + 4.4, -hw * 0.58, inTop + 3.2);
+      ctx.moveTo(-hw * 0.55, iT + 0.5);
+      ctx.quadraticCurveTo(0, iT - 0.5, hw * 0.55, iT + 0.5);
+      ctx.lineTo(hw * 0.5, iT + 2.7);
+      ctx.quadraticCurveTo(0, iT + 3.8, -hw * 0.5, iT + 2.7);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
     }
 
-    /* Mundwinkel */
+    /* 7 – Silhouette leicht betonen */
     ctx.save();
-    ctx.globalAlpha = 0.45;
-    ctx.strokeStyle = P.lipUpper;
+    ctx.globalAlpha = 0.26;
+    ctx.strokeStyle = '#cb8469';
     ctx.lineWidth = 1.1;
-    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-hw - 0.4, cornerY + 0.2);
-    ctx.quadraticCurveTo(-hw * 0.82, cornerY - 1.4 - smile * 1.4, -hw * 0.58, cornerY - 1.9 - smile * 2.1);
-    ctx.moveTo(hw + 0.4, cornerY + 0.2);
-    ctx.quadraticCurveTo(hw * 0.82, cornerY - 1.4 - smile * 1.4, hw * 0.58, cornerY - 1.9 - smile * 2.1);
+    ctx.moveTo(-hw, cY);
+    upperOuter();
+    lowerOuter();
+    ctx.closePath();
     ctx.stroke();
+    ctx.globalAlpha = 0.16;
+    ctx.strokeStyle = '#8a4b37';
+    ctx.lineWidth = 0.55;
+    ctx.stroke();
+    ctx.restore();
+
+    /* 8 – Mundwinkel als weiche Vertiefung */
+    ctx.save();
+    for (var k = -1; k <= 1; k += 2) {
+      var cxk = k * hw * 0.88, cyk = cY + 0.4;
+      var rg = ctx.createRadialGradient(cxk, cyk, 0, cxk, cyk, 2.8);
+      rg.addColorStop(0, 'rgba(126,68,50,0.26)');
+      rg.addColorStop(1, 'rgba(120,61,44,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.ellipse(cxk, cyk, 2.8, 2.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
 
     ctx.restore();

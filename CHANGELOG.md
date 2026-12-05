@@ -1,5 +1,27 @@
 # Changelog
 
+## Smart Advisor V10 – Gesichtsanimation überarbeitet (Testvorschau `advisor-preview`)
+
+- **Behoben: dunkles, blasenförmiges Element im Augenbereich.** Ursache: der Augapfel war als ovaler Bildausschnitt
+  freigestellt und die Iris darin per Inpainting entfernt – das hinterließ einen dunklen Fleck im Augenweiß, und der
+  ovale Ausschnitt lag auf glattgerechneter Haut. Jetzt bleibt das Auge in der Kopfbasis im Original; nur die Iris wird
+  ersetzt, das Augenweiß ausschließlich aus echten Sklera-Pixeln rekonstruiert, die Iris exakt auf die Lidspalte beschnitten.
+- **Behoben: doppelte Augenbrauen.** Ursache: Sprite und Retusche verwendeten unterschiedlich enge Masken, die weichen
+  Außenkanten der Originalbraue blieben stehen. Jetzt dieselbe Maske für beides; in Ruhestellung pixelgleich zum Original.
+- **Behoben: künstliche, überlappende Mundbewegung.** Der Mund ist jetzt eine geschlossene Lippensilhouette, in die
+  Oberlippe, Mundhöhle, Zähne und Glanzlicht nacheinander eingesetzt werden – Überlagerungen sind ausgeschlossen.
+  Maximale Öffnung von 24,5 auf 15,5 px zurückgenommen, Zähne blenden erst ab spürbarer Öffnung ein, Konsonanten nur
+  zu 70 % der Zielform (Koartikulation), weichere Federung, ruhigere Ruheposition in Sprechpausen.
+- **Behoben: flaches Untergesicht.** Die Mundretusche löschte Nasenloch, Kinnfalte und Lachfalte mit. Sie trifft jetzt
+  nur noch Lippen, Zähne und Mundhöhle.
+- **Neu: Lidschluss wird gezeichnet** statt aus Bildteilen zusammengesetzt – Hautverlauf aus gemessenen Hauttönen,
+  Lidfalte und Wimpernkante, über eine weiche Maske auf die Lidspalte begrenzt. Kein Rand, keine Doppelkontur.
+- Mund wird in einem Zwischenpuffer minimal weichgezeichnet, damit er sich in die gemalte Oberfläche einfügt;
+  Puffer wird nur bei Formänderung neu erzeugt.
+- Visem-Abdeckung über alle zwölf Sprachen gemessen: 98–100 % der Buchstaben.
+- Zeichenzeit pro Bild: 0,2 ms in Ruhe, 0,7 ms beim Sprechen; bei 6-facher CPU-Drosselung 2,7 bzw. 5,5 ms.
+- Körperbewegungen, Gesten, Design und Beratungsablauf unverändert aus V9.
+
 ## Smart Advisor V9 – animierte Beraterin (Testvorschau `advisor-preview`)
 
 - **Neu: Die Beraterin ist animiert.** Die bestehende Illustration wurde in elf einzeln bewegliche Ebenen zerlegt
