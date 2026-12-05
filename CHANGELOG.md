@@ -1,5 +1,25 @@
 # Changelog
 
+## Smart Advisor V9 – animierte Beraterin (Testvorschau `advisor-preview`)
+
+- **Neu: Die Beraterin ist animiert.** Die bestehende Illustration wurde in elf einzeln bewegliche Ebenen zerlegt
+  (Kopf, Augäpfel, Iris, Brauen, Torso, Unterarm, Hand); verdeckte Flächen hinter Mund, Augen, Brauen und Arm sind
+  rekonstruiert. Rendering über eigene Canvas-2D-Engine (`advisor-preview/avatar/avatar-engine.js`), ohne Bibliothek,
+  ohne Lizenz, ohne externen Dienst.
+- **Neu: Bewegungen** – Winken zur Begrüßung, ruhige Kopfbewegungen, Blinzeln, Atmung, sechs Gesichtsausdrücke,
+  Zeigen auf die Antwortmöglichkeiten, nachdenklicher Ausdruck während der Auswertung, positive Reaktion bei der
+  Empfehlung, freundliche Verabschiedung. Beim Warten auf eine Antwort steht die Figur ruhig.
+- **Neu: Mundbewegung** – elf Viseme, vektoriell im Stil der Illustration gezeichnet und gefedert ineinander
+  übergeblendet, synchron zum fließenden Text; Satzzeichen erzeugen Sprechpausen. Keine Bildverzerrung mehr.
+- **Neu: optionale Sprachausgabe** (`avatar-voice.js`) – nur nach ausdrücklicher Aktivierung und ausschließlich über
+  lokal installierte Systemstimmen; ohne passende Stimme bleibt die Textberatung vollständig nutzbar.
+- Design, Gesprächsaufbau, zehn Fragen, sechs Gesprächsstile, zwölf Sprachen mit Flaggen und RTL, Pixel-Priorisierung,
+  Versicherung, Zubehör und Testübergabe unverändert aus V8.
+- `prefers-reduced-motion` und der Schalter „Animation aus“ halten die Figur an. Zeichenzeit 0,6 ms pro Bild bei
+  6-facher CPU-Drosselung; Selbstdrosselung auf 30/20 Bilder je Sekunde auf langsamen Geräten.
+- Version 8 unverändert gesichert unter `advisor-preview/backup-v8/`.
+- Bauskript und Prüfseiten: `tools/avatar-build/`. Übergabedokument: `advisor-preview/HANDOVER.md`.
+
 ## 57.0.0-beta.2 – Archivierung zuverlässig (nur Beta)
 
 - **Behoben: Archivierungen überschrieben sich gegenseitig.** Gleicher Dateiname (Kunde/Rufnummer + Shop + Typ + Tag, z. B.

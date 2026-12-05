@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Viseme- und Lidschluss-Test</title>
+<style>body{margin:0;background:#eef5ff;font:12px system-ui}
+.w{display:flex;flex-wrap:wrap;gap:2px;padding:4px}
+.c{width:300px;height:380px;position:relative;background:#fff}
+.c canvas{width:300px;height:380px;display:block}
+.c b{position:absolute;z-index:3;left:6px;top:4px;color:#0b3f94}</style></head><body>
+<div class="w" id="w"></div>
+<script src="../../advisor-preview/avatar/rig.js"></script>
+<script src="../../advisor-preview/avatar/avatar-engine.js"></script>
+<script>
+const keys=['rest','M','F','A','E','I','O','U','blink0','blink30','blink60','blink85'];
+const AV=[];
+keys.forEach(k=>{
+  const d=document.createElement('div');d.className='c';d.innerHTML='<b>'+k+'</b>';
+  const c=document.createElement('canvas');d.appendChild(c);w.appendChild(d);
+  const a=HeTecAvatar.create(c,{basePath:'../../advisor-preview/avatar/'});
+  a.ready.then(()=>{a.setExpression('warm');
+    var bl=k.indexOf('blink')===0;a.applyViseme(bl?'rest':k,1);
+    for(const n in a.p){if(a.p[n]&&a.p[n].set)a.p[n].set(a.p[n].target);}
+    var ov=bl?(parseFloat(k.slice(5))/100):1;a.p.eyeOpenL.set(ov);a.p.eyeOpenR.set(ov);
+    a.render(0);});
+  AV.push(a);
+});
+</script></body></html>

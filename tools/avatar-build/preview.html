@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Avatar-Rig – Werkstattansicht</title>
+<style>
+ body{margin:0;background:linear-gradient(145deg,#e1f4ff,#f3f8ff 55%,#cfe8ff);font:14px system-ui;color:#08143d}
+ .wrap{display:flex;flex-wrap:wrap;gap:8px;padding:10px}
+ .cell{width:300px;height:400px;background:#fff8;border-radius:14px;position:relative;overflow:hidden}
+ .cell canvas{width:100%;height:100%;display:block}
+ .cell b{position:absolute;left:8px;top:6px;font-size:12px;color:#0b3f94;z-index:2}
+ #bar{padding:10px;display:flex;gap:6px;flex-wrap:wrap}
+ button{border:1px solid #82aee3;background:#f9fcff;color:#07439c;border-radius:1rem;padding:.3rem .7rem;font-weight:700}
+</style></head><body>
+<div id="bar"></div>
+<div class="wrap" id="wrap"></div>
+<script src="../../advisor-preview/avatar/rig.js"></script>
+<script src="../../advisor-preview/avatar/avatar-engine.js"></script>
+<script>
+const scenes=['welcome','question','answered','thinking','result','goodbye'];
+const wrap=document.getElementById('wrap');
+window.AV=[];
+scenes.forEach(s=>{
+  const d=document.createElement('div');d.className='cell';
+  d.innerHTML='<b>'+s+'</b>';
+  const c=document.createElement('canvas');d.appendChild(c);wrap.appendChild(d);
+  const a=HeTecAvatar.create(c,{basePath:'../../advisor-preview/avatar/'});
+  a.ready.then(()=>{a.setScene(s);a.start();});
+  AV.push(a);
+});
+window.allReady=Promise.all(AV.map(a=>a.ready));
+window.freeze=()=>AV.forEach(a=>a.stop());
+window.setAll=(fn)=>AV.forEach(fn);
+</script></body></html>
