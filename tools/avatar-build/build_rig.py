@@ -51,7 +51,108 @@ def load_source():
     return img
 
 
-src = load_source()
+# ----------------------------------------------- Freistellung reparieren
+# Die Freistellung der Illustration hat am ruhenden Arm (im Bild links) einen
+# Keil aus dem Oberarm geschnitten: Die Schnittlinie läuft vom Ärmelbund
+# schräg in den Arm und wieder zurück. Direkt darunter blieb ein hellblauer
+# Rest des alten Hintergrunds stehen. Beides ist ein Fehler der Vorlage, kein
+# Fehler der Animation – deshalb wird er hier behoben, bevor zerlegt wird.
+#
+# Die Außenkontur ist an beiden Enden bekannt: oben die Ecke des Ärmelbunds,
+# unten die echte Kante zwischen Arm und Hüfte (Steigung 0,39). Dazwischen
+# liegt eine leicht nach außen gewölbte Linie, die tangential in die echte
+# Kante übergeht.
+REST_ARM = {'p0': (27.5, 434.0), 'p1': (61.5, 538.0), 'bulge': 1.5}
+
+
+def repair_source(img):
+    a = np.array(img).astype(np.float32)
+    rgb, al = a[..., :3].copy(), a[..., 3] / 255.0
+    h, w = al.shape
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    luma = 0.299 * r + 0.587 * g + 0.114 * b
+
+    # --- Außenkontur als quadratische Bézierkurve
+    p0, p1 = np.array(REST_ARM['p0']), np.array(REST_ARM['p1'])
+    d = (p1 - p0) / np.linalg.norm(p1 - p0)
+    ctrl = (p0 + p1) / 2 + 2 * REST_ARM['bulge'] * np.array([-d[1], d[0]])
+    t = np.linspace(0, 1, 120)[:, None]
+    curve = (1 - t) ** 2 * p0 + 2 * (1 - t) * t * ctrl + t ** 2 * p1
+    poly = np.vstack([curve, [[100.0, p1[1]], [100.0, p0[1]]]])
+    SS = 8
+    big = np.zeros((h * SS, w * SS), np.uint8)
+    cv2.fillPoly(big, [np.round(poly * SS).astype(np.int32)], 255)
+    inside = cv2.resize(big, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0
+    solid = (inside > 0.5).astype(np.uint8)
+    dist_in = cv2.distanceTransform(solid, cv2.DIST_L2, 5)
+    reach = cv2.dilate((inside > 0.01).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+
+    zone = (xx >= 18) & (xx <= 100) & (yy >= p0[1] - 2) & (yy <= p1[1] + 3)
+    lightblue = (al > 0.02) & (b > r + 10) & (luma > 140) & (xx < 70) & (yy > 515)
+    skin = (al > 0.99) & (r > b + 25) & (r > 150)
+    skin_core = cv2.erode(skin.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    dark = (luma < 110) & (al > 0.05)                   # Schattenecke des Ärmelbunds
+    shirt_px = (al > 0.6) & (b > r + 20) & (~lightblue)
+
+    # --- Loch: alles innerhalb der Kontur, was fehlt, hellblau oder Mischpixel ist
+    near_blue = cv2.dilate(lightblue.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    hole = zone & reach & ((al < 0.99) | near_blue | (skin & ~skin_core))
+    hole &= ~dark & ~shirt_px
+    hole = cv2.morphologyEx(hole.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)) > 0
+    hole &= zone & reach & ~dark & ~shirt_px
+    # echte Kante zwischen Arm und Hüfte bleibt unangetastet
+    at_hip = (cv2.dilate(shirt_px.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & (yy > 525)
+    hole &= ~at_hip
+
+    # --- Randfarbe: echte Außenkante direkt unterhalb des Lochs
+    samples = []
+    for y in range(int(p1[1]) + 4, int(p1[1]) + 13):
+        xs = np.where(skin_core[y, 40:110])[0]
+        if len(xs):
+            x0 = 40 + int(xs[0])
+            samples.append(rgb[y, x0 + 1:x0 + 5])
+    rimcol = np.median(np.vstack(samples), axis=0)
+    rim = hole & (dist_in >= 0.5) & (dist_in <= 5.0) & (yy > p0[1] + 12)
+
+    # --- Membran: Farbe zwischen Rand und echter Haut glatt interpolieren
+    known = (skin_core & ~hole) | rim
+    val = rgb.copy()
+    val[rim] = rimcol
+    val[hole & ~rim] = rimcol
+    free = hole & ~rim
+    y0, y1, x0, x1 = int(p0[1]) - 6, int(p1[1]) + 8, 14, 104
+    V = val[y0:y1, x0:x1].copy()
+    K = (known | free)[y0:y1, x0:x1].astype(np.float32)
+    Fm = free[y0:y1, x0:x1]
+    for _ in range(4000):
+        VK = V * K[..., None]
+        num = np.zeros_like(V)
+        den = np.zeros(K.shape, np.float32)
+        for sy, sx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            num += np.roll(VK, (sy, sx), (0, 1))
+            den += np.roll(K, (sy, sx), (0, 1))
+        V[Fm] = (num / np.maximum(den, 1e-6)[..., None])[Fm]
+    rgb[y0:y1, x0:x1][hole[y0:y1, x0:x1]] = V[hole[y0:y1, x0:x1]]
+    al = np.where(hole, np.maximum(inside, np.where(skin, al, 0.0)), al)
+    al = np.where(zone & reach & dark, np.maximum(al, inside), al)
+
+    # --- Rest des alten Hintergrunds neben der Hüfte entfernen
+    left = (~hole) & (inside < 0.5) & (xx < 72) & (yy > 515) & ~(r > b + 25)
+    band = left & (cv2.dilate(lightblue.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0)
+    light = np.array([170.0, 213.0, 254.0])
+    m = np.clip((luma - 60.0) / 140.0, 0, 1)
+    m = np.where(m > 0.85, 1.0, m)
+    clean = (rgb - m[..., None] * light) / np.maximum(1 - m, 0.15)[..., None]
+    rgb = np.where(band[..., None], np.clip(clean, 0, 255), rgb)
+    al = np.where(band, al * (1 - m), al)
+
+    out = np.dstack([np.clip(rgb, 0, 255), np.clip(al, 0, 1) * 255]).astype(np.uint8)
+    return Image.fromarray(out, 'RGBA')
+
+
+src = repair_source(load_source())
+src.save(os.path.join(OUT, 'still.webp'), quality=92, method=6)
 W, H = src.size
 A = np.array(src).astype(np.uint8)
 alpha = A[..., 3].astype(np.float32) / 255.0
@@ -154,6 +255,20 @@ def emit(name, rgba_f, pad=2):
 below = band_below(HEAD_CUT, 2.4)
 above = 1.0 - below
 
+def pushpull(valid):
+    """Farbfeld, das ausschließlich aus valid-Pixeln in die Umgebung diffundiert."""
+    fill = RGB * valid[..., None]
+    wgt = valid.astype(np.float32).copy()
+    for sigma in (1.5, 3, 6, 12, 24):
+        bf = cv2.GaussianBlur(fill, (0, 0), sigma)
+        bw = cv2.GaussianBlur(wgt, (0, 0), sigma)
+        todo = (wgt < 0.5) & (bw > 2e-4)
+        if todo.any():
+            fill[todo] = (bf / np.maximum(bw, 1e-6)[..., None])[todo]
+            wgt[todo] = 1.0
+    return fill
+
+
 # ------------------------------------------------------ erhobener Arm
 # Der Unterarm liegt NEBEN dem Oberkörper vor transparentem Hintergrund; der
 # Oberarm steckt im Ärmel. Es muss also nichts hinter dem Arm rekonstruiert
@@ -180,36 +295,63 @@ aura = (b > r + 10) & (luma0 > 140)                 # blasser, bläulicher Licht
 arm_full = ((cv2.dilate(arm_core, np.ones((13, 13), np.uint8)) > 0) & (alpha > 0.04) &
             (~shirt) & (~aura))
 arm_full &= (below > 0.5)
-# Mischpixel an der Berührungskante zum Ärmel gehören zu keiner der beiden Ebenen
-arm_full &= ~(cv2.dilate(shirt.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+yy_, xx_ = np.mgrid[0:H, 0:W]
+
+# Reste der Freistellung an Ellbogen und Unterarm: Der alte Hintergrund hat
+# unter dem Ellbogen einen weißen Saum und ein paar dunkle Tupfer hinterlassen.
+# Sie gehören nicht zum Arm und würden beim Drehen über dem Shirt auffallen.
+lower = (yy_ > 370) & (xx_ < 300)
+whitish = (np.minimum(np.minimum(r, g), b) > 195) & (r - b < 48)
+at_shirt = cv2.dilate(shirt.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+junk = arm_full & lower & (whitish | (b > r + 5)) & (~at_shirt)
+junk = (cv2.dilate(junk.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & lower & \
+       ((r - b < 62) | (luma0 < 120)) & (~at_shirt)
+arm_full &= ~junk
+arm_full &= ~(at_shirt & whitish & lower)
+
+# Berührungskante zum Ärmel: Dort sind die Pixel der Vorlage eine Mischung aus
+# Haut und Shirt. Bisher gehörten sie zu keiner Ebene – zwischen Arm und Ärmel
+# blieb deshalb ein heller Spalt. Jetzt bekommt der Arm sie mit reiner
+# Hautfarbe und dem Hautanteil als Deckkraft; der Torso läuft darunter durch.
+touch = arm_full & at_shirt
+arm_full &= ~touch
 n_, lab2 = cv2.connectedComponents(arm_full.astype(np.uint8))
 arm_full = (lab2 == lab2[292, 392])
-arm_a = np.clip(cv2.GaussianBlur(arm_full.astype(np.float32), (0, 0), 0.6), 0, 1)
+touch &= cv2.dilate(arm_full.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+arm_all = arm_full | touch
+skin_fill = pushpull(cv2.erode(arm_full.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+shirt_fill = pushpull(shirt)
+axis = skin_fill - shirt_fill
+cover = np.clip(((RGB - shirt_fill) * axis).sum(-1) / np.maximum((axis * axis).sum(-1), 1.0), 0, 1)
+# nur echte Haut-Shirt-Mischungen; alles andere (Reste des Lichthofs) entfällt
+off_axis = np.sqrt((((RGB - shirt_fill) - cover[..., None] * axis) ** 2).sum(-1))
+cover = np.where(off_axis > 55, 0.0, cover)
+arm_a = np.clip(cv2.GaussianBlur(arm_all.astype(np.float32), (0, 0), 0.6), 0, 1)
 arm_a = np.where(arm_full, np.maximum(arm_a, 0.0), 0.0)
-arm_a = np.where(cv2.erode(arm_full.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0, 1.0, arm_a)
-emit('arm', np.dstack([RGB, alpha * arm_a * 255]))
+arm_a = np.where(cv2.erode(arm_all.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0, 1.0, arm_a)
+# Wo die Maske durch deckendes Material schneidet (entfernter Lichthof), gibt
+# es keine weiche Kante aus der Vorlage – dort wird sie erzeugt.
+cut = cv2.dilate(((alpha > 0.5) & (~arm_all)).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+soft = np.clip((cv2.GaussianBlur(arm_all.astype(np.float32), (0, 0), 0.9) - 0.5) * 2.0, 0, 1)
+arm_a = np.where(cut, np.minimum(arm_a, soft), arm_a)
+arm_a = np.where(arm_full, arm_a * alpha, 0.0)
+arm_a = np.where(touch, cover, arm_a)
+# einzelne abgesprengte Pixel entfernen
+n_a, lab_a, st_a, _ = cv2.connectedComponentsWithStats((arm_a > 0.2).astype(np.uint8))
+main_a = lab_a == (1 + int(np.argmax(st_a[1:, cv2.CC_STAT_AREA])))
+arm_a = np.where(cv2.dilate(main_a.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0, arm_a, 0.0)
+arm_rgb = np.where(touch[..., None], skin_fill, RGB)
+emit('arm', np.dstack([arm_rgb, arm_a * 255]))
 
 # --------------------------------------------------------------------- Torso
-def pushpull(valid):
-    """Farbfeld, das ausschließlich aus valid-Pixeln in die Umgebung diffundiert."""
-    fill = RGB * valid[..., None]
-    wgt = valid.astype(np.float32).copy()
-    for sigma in (1.5, 3, 6, 12, 24):
-        bf = cv2.GaussianBlur(fill, (0, 0), sigma)
-        bw = cv2.GaussianBlur(wgt, (0, 0), sigma)
-        todo = (wgt < 0.5) & (bw > 2e-4)
-        if todo.any():
-            fill[todo] = (bf / np.maximum(bw, 1e-6)[..., None])[todo]
-            wgt[todo] = 1.0
-    return fill
-
-
 torso_a = alpha * below
-yy_, xx_ = np.mgrid[0:H, 0:W]
 near = cv2.dilate(arm_core, np.ones((27, 27), np.uint8)) > 0
 near_wide = (cv2.dilate(arm_core, np.ones((81, 81), np.uint8)) > 0) & (xx_ > 258)
-torso_a[(near | near_wide) & (~shirt)] = 0.0      # Hautreste, Lichthof, Glanzkante
-torso_a[arm_full] = 0.0
+# Der dunkle Schatten in der Ärmelöffnung gehört zum Ärmel, nicht zum Arm.
+shade = ((alpha > 0.5) & (luma0 < 60) & (~shirt) & (arm_a < 0.3) & lower &
+         (cv2.dilate(shirt.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0))
+torso_a[(near | near_wide) & (~shirt) & (~shade)] = 0.0   # Hautreste, Lichthof, Glanzkante
+torso_a[arm_all & (~shade)] = 0.0
 
 # Kante säubern: Einzelpixel und dünne Stege entfernen
 zone = near | near_wide
@@ -231,9 +373,13 @@ def torso_right(y):
 
 xa, xb = torso_right(SLEEVE_Y0), torso_right(SLEEVE_Y1)
 band = np.zeros((H, W), bool)
+under_lim = np.full(H, 1e9, np.float32)               # rechte Grenze der Unterlage je Zeile
+under_lim[SLEEVE_Y0:] = -1.0
 for y in range(SLEEVE_Y0, SLEEVE_Y1 + 1):
     t_ = (y - SLEEVE_Y0) / float(SLEEVE_Y1 - SLEEVE_Y0)
     xe = xa + (xb - xa) * t_ + 3.0 * np.sin(np.pi * t_)
+    if y < SLEEVE_Y0 + 14:                            # Unterlage läuft weich in die Ärmelkante aus
+        under_lim[y] = xe + 4.0 * (1.0 - (y - SLEEVE_Y0) / 14.0)
     x0 = int(min(torso_right(y), xe)) - 3
     band[y, max(200, x0):int(round(xe)) + 1] = True
     torso_a[y, int(round(xe)) + 1:300] = 0.0          # nichts ragt über die Kante hinaus
@@ -248,7 +394,19 @@ closed = cv2.morphologyEx((torso_a > 0.45).astype(np.uint8), cv2.MORPH_CLOSE,
                           np.ones((7, 7), np.uint8)) > 0
 holes = closed & (torso_a <= 0.45) & zone & (xx_ < 262)
 torso_rgb0 = np.where(holes[..., None], sleeve_rgb, torso_rgb0)
-torso_a = np.where(holes, 1.0, torso_a)
+# auch halbtransparente Stellen im Inneren schließen (weicher Rand der Vorlage)
+torso_a = np.where(closed & zone & (xx_ < 262), 1.0, torso_a)
+# Oberhalb der Ärmelkante läuft der Torso 4 px unter den Arm, damit an der
+# Berührungskante nie der Hintergrund durchscheint.
+under = (touch | (arm_a > 0.5)) & \
+        (cv2.dilate((shirt & big).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0) & \
+        (xx_ <= under_lim[:, None]) & (torso_a < 0.99)
+solid_u = ((torso_a > 0.45) | under).astype(np.uint8)
+under |= (cv2.morphologyEx(solid_u, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)) > 0) & \
+         (solid_u == 0) & (cv2.dilate(under.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0)
+torso_rgb0 = np.where(under[..., None], cv2.GaussianBlur(shirt_fill, (0, 0), 1.2), torso_rgb0)
+torso_a = np.where(under, 1.0, torso_a)
+zone = zone | under
 edge = cv2.GaussianBlur((torso_a > 0.45).astype(np.float32), (0, 0), 0.9)
 torso_a = np.where(zone, np.minimum(torso_a, np.clip(edge * 2 - 0.5, 0, 1)), torso_a)
 # Halsansatz hinter dem Kopf auffüllen (damit Kopfbewegung keine Lücke zeigt)

@@ -125,6 +125,7 @@
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: true });
     this.base = opts.basePath || 'avatar/';
+    this.ver = opts.version ? '?v=' + encodeURIComponent(opts.version) : '';
     this.images = {};
     this.loaded = false;
     this.running = false;
@@ -175,7 +176,7 @@
         im.decoding = 'async';
         im.onload = function () { self.images[n] = im; res(); };
         im.onerror = function () { res(); };
-        im.src = self.base + RIG.layers[n].file;
+        im.src = self.base + RIG.layers[n].file + self.ver;
       });
     })).then(function () {
       self.loaded = true;

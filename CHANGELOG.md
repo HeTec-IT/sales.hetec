@@ -1,5 +1,17 @@
 # Changelog
 
+## Smart Advisor V14 – Arme vollständig (Testvorschau `advisor-preview`)
+
+- **Ruhender Arm ergänzt.** Die Freistellung der Illustration hatte einen Keil aus dem Oberarm geschnitten und
+  darunter einen hellblauen Rest des alten Hintergrunds stehen lassen. `build_rig.py` repariert die Vorlage jetzt vor
+  dem Zerlegen: Außenkontur zwischen Ärmelbund und Hüfte ergänzt, Hautfarbe glatt interpoliert, Rest entfernt.
+- **Behoben: heller Spalt zwischen Ärmel und erhobenem Arm.** Die Mischpixel der Berührungskante gehörten zu keiner
+  Ebene. Der Arm bekommt sie mit reiner Hautfarbe und anteiliger Deckkraft, der Torso läuft darunter durch.
+- **Behoben: weißer Saum und dunkle Tupfer unter dem Ellbogen** (Reste des alten Hintergrunds in der Arm-Ebene) und
+  ein kleines Loch im Shirt neben dem Ellbogen.
+- Standbild ist jetzt `avatar/still.webp` (reparierte Illustration) statt des eingebetteten Originals; `index.html`
+  dadurch 46 KB kleiner. Skripte und Ebenen tragen `?v=14` gegen gemischte Zwischenspeicher-Stände.
+
 ## Smart Advisor V13 – Mund, Lid und Arm aus Originalpixeln (Testvorschau `advisor-preview`)
 
 - **Grundsatz geändert:** Es wird nichts mehr nachgezeichnet, was die Illustration schon enthält. Mund, Lid und Arm

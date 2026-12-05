@@ -7,16 +7,16 @@ window.HETEC_AVATAR_RIG = {
  "layers": {
   "arm": {
    "file": "arm.png",
-   "x": 240,
-   "y": 262,
-   "w": 208,
-   "h": 254
+   "x": 244,
+   "y": 263,
+   "w": 204,
+   "h": 250
   },
   "torso": {
    "file": "torso.png",
    "x": 0,
    "y": 218,
-   "w": 288,
+   "w": 292,
    "h": 368
   },
   "head_base": {

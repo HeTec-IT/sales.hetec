@@ -1,8 +1,8 @@
-# HeTec Smart Advisor – Übergabe Version 13
+# HeTec Smart Advisor – Übergabe Version 14
 
 Stand: 05.12.2026
-Testversion: <https://hetec-it.github.io/sales.hetec/advisor-preview/?v=13>
-Vorgängerstände: V8 (`cc9eed2`, Standbild), V9–V12 (`a8101c8` … `835616c`)
+Testversion: <https://hetec-it.github.io/sales.hetec/advisor-preview/?v=14>
+Vorgängerstände: V8 (`cc9eed2`, Standbild), V9–V12 (`a8101c8` … `835616c`), V13 (`94ebb02`)
 
 Version 8 ist unverändert gesichert unter `advisor-preview/backup-v8/index.html`.
 
@@ -28,6 +28,21 @@ pixelgleich zur Illustration.
 | Schwarze Konturen und doppelte Brauen am Auge | Die Brauen-Ebenen enthielten Fremdteile: links eine Haarsträhne, rechts Haar **und die Oberlidkante des rechten Auges**. Beim Brauenheben wanderten diese Teile mit. Zusätzlich verschob eine Parallaxe Iris und Brauen gegenüber dem Auge in der Kopfbasis. | Brauen über enge Polygone freigestellt. Parallaxe der Gesichtsteile vollständig entfernt – sie sitzen immer exakt an ihrer Originalposition. |
 | Umrandeter Fleck beim Blinzeln | Das Lid war eine Farbfläche; die Originalwimpern blieben darüber stehen und umrandeten sie. | **Lid-Rig aus der Originalwimper.** Die Oberlidkante (`lash_l/r`) wandert spaltenweise nach unten bis zur Unterlidkante. Darüber liegt `lidskin_l/r`: die Hauttöne der Umgebung, in die Lidspalte fortgesetzt. |
 
+### Nachtrag Version 14 – Arme vollständig
+
+| Beobachtung | Tatsächliche Ursache | Lösung |
+|---|---|---|
+| Am ruhenden Arm (im Bild links) fehlt ein Keil | Fehler der **Vorlage**, nicht der Animation: Die Freistellung der Illustration schneidet vom Ärmelbund schräg in den Oberarm und wieder zurück. Darunter blieb ein hellblauer Rest des alten Hintergrunds stehen. | `repair_source()` in `build_rig.py` ergänzt den Arm, bevor zerlegt wird. Die Außenkontur ist an beiden Enden bekannt (Ecke des Ärmelbunds, echte Kante zwischen Arm und Hüfte); dazwischen liegt eine leicht gewölbte Linie, die tangential in die echte Kante übergeht. Die Hautfarbe wird zwischen echter Haut und Randfarbe glatt interpoliert (Membran). Der hellblaue Rest ist entfernt. |
+| Heller Spalt zwischen Ärmel und erhobenem Arm | Die Mischpixel an der Berührungskante gehörten in V13 zu keiner Ebene – dort schien der Hintergrund durch. | Der Arm bekommt diese Pixel mit reiner Hautfarbe und dem Hautanteil als Deckkraft; der Torso läuft 4 px darunter durch. Der dunkle Schatten in der Ärmelöffnung gehört jetzt zum Torso. |
+| Weißer Saum und dunkle Tupfer unter dem Ellbogen | Reste des alten Hintergrunds in der Arm-Ebene. | Entfernt; die Schnittkante wird weich erzeugt. |
+| Kleines Loch im Shirt neben dem Ellbogen | Halbtransparenter Rand der Vorlage blieb im Inneren des Torsos stehen. | Innenflächen des Torsos sind vollständig deckend. |
+
+Das Standbild (Rückfallebene und erster Moment beim Laden) ist jetzt
+`avatar/still.webp` – die reparierte Illustration statt des eingebetteten
+Originals. Skripte und Ebenen tragen `?v=14`, damit der Browser keine alten
+Ebenen aus dem Zwischenspeicher mischt; bei jeder neuen Version die Nummer in
+`index.html` mitziehen.
+
 ## 3. Architektur
 
 ```
@@ -39,7 +54,8 @@ advisor-preview/
     ├── rig.js              erzeugt: Ebenen, Pivots, Spaltenprofile für Mund und Lider
     ├── avatar-engine.js    Renderer + Animationslogik (26 KB, ohne Abhängigkeit)
     ├── avatar-voice.js     optionale Sprachausgabe über lokale Systemstimmen
-    ├── source.png          freigestellte Originalillustration (Bauvorlage)
+    ├── source.png          freigestellte Originalillustration (Bauvorlage, unverändert)
+    ├── still.webp          reparierte Illustration als Standbild
     └── 12 Ebenen-PNGs
 
 tools/avatar-build/
@@ -131,8 +147,9 @@ Systemstimmen (`localService === true`).
 3. **Arm.** Er dreht nur um den Ellbogen; Handgelenk und Finger sind starr.
    Nach außen (positive Winkel) ist die Drehung auf wenige Grad begrenzt,
    weil sich sonst die Achsel öffnet.
-4. **Ruhender Arm** (im Bild links unten) ist am Bildrand abgeschnitten und
-   bleibt unbewegt.
+4. **Ruhender Arm** (im Bild links) ist seit V14 vollständig, endet aber wie
+   die ganze Figur am unteren Bildrand und bleibt unbewegt. Sein ergänzter
+   Rand ist rekonstruiert, nicht Original.
 5. **Sprachausgabe** hängt von den auf dem Tablet installierten Stimmen ab.
 6. **Produktdaten** sind weiterhin Testdaten.
 
