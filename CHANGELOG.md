@@ -1,5 +1,18 @@
 # Changelog
 
+## Smart Advisor V12 – Zipfel am Mundwinkel entfernt (Testvorschau `advisor-preview`)
+
+- **Behoben: dunkler, spitzer Zipfel am rechten Mundwinkel.** Er stammte nicht aus der Mundzeichnung, sondern aus der
+  Kopfbasis: die Mundretusche hatte die Lachfalte des Originals (x 190–196, y 163–170) stehen lassen, weil sie knapp
+  außerhalb des Retuschepolygons lag. Der Rest des alten, weit geöffneten Lächelns ragte neben dem gezeichneten Mund
+  heraus. Polygon erweitert, weiche Kante von 1 auf 2 px; Nase, Nasenloch, Kinn und Wangenmodellierung bleiben erhalten.
+- **Behoben: Lippe lief selbst spitz aus.** Lippenkanten enden jetzt 1,1 px vor dem Mundwinkel mit 1,1 px Resthöhe
+  (stumpfer Abschluss), flachere Profilexponenten, Asymmetrie von 0,40 auf 0,22, Mundwinkelhebung von −4,8 auf −4,2.
+- **Neu: Lachfalte an den Mundwinkeln wird gezeichnet** und skaliert mit dem Lächeln mit, statt aus dem Standbild zu
+  stammen. Zähne etwas höher und heller.
+- Augen, Brauen, Lidschluss, Körperbewegungen, Gesten, Design und Beratungsablauf unverändert.
+- Zeichenzeit beim Sprechen 1,0 ms pro Bild, bei 6-facher CPU-Drosselung 7,5 ms.
+
 ## Smart Advisor V11 – Mundform korrigiert (Testvorschau `advisor-preview`)
 
 - **Behoben: Mund wirkte schief und unnatürlich.** Vier Ursachen, alle an der Wurzel beseitigt:

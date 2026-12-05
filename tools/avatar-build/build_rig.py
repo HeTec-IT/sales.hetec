@@ -81,9 +81,9 @@ FACE = {
                           (201, 118), (198, 126), (191, 132), (183, 131), (177, 124)],
              'browSeed': [185, 92], 'browBox': [160, 204, 78, 110]},
     'mouth': {'c': [167.0, 181.4], 'rot': -12.4, 'w': 54.5,
-              'poly': [(136, 182), (141, 173), (150, 168), (162, 165), (176, 163),
-                       (189, 166), (197, 171), (200, 178), (195, 188), (185, 195),
-                       (170, 199), (156, 197), (144, 190)]},
+              'poly': [(134, 183), (139, 174), (148, 167), (161, 163), (175, 161),
+                       (187, 162), (196, 165), (202, 171), (203, 179), (197, 190),
+                       (187, 197), (172, 201), (156, 199), (142, 192)]},
 }
 
 PALETTE = {
@@ -295,7 +295,7 @@ mouth_raw = cv2.morphologyEx(mouth_raw.astype(np.uint8), cv2.MORPH_CLOSE,
 lab_n, lab_m = cv2.connectedComponents(mouth_raw)
 keep = lab_m[181, 169] if lab_m[181, 169] > 0 else lab_m[178, 170]
 mouth_raw = fill_holes(lab_m == keep) & (mouth_poly > 0.4)
-m_mouth = soften(mouth_raw.astype(np.float32), grow=1, sigma=1.1)
+m_mouth = soften(mouth_raw.astype(np.float32), grow=2, sigma=1.2)
 
 # ------------------------------------------------- Kopfbasis rekonstruieren
 # Nur Brauen, Iris und Mund werden ersetzt – alles andere bleibt im Original.

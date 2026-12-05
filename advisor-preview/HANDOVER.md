@@ -1,12 +1,28 @@
-# HeTec Smart Advisor – Übergabe Version 11
+# HeTec Smart Advisor – Übergabe Version 12
 
-Stand: 05.12.2026 · Vorgängerstände: Version 8 (`cc9eed2`), Version 9 (`a8101c8`),
-Version 10 (`2d924f8`)
-Testversion: <https://hetec-it.github.io/sales.hetec/advisor-preview/?v=11>
+Stand: 05.12.2026 · Vorgängerstände: V8 (`cc9eed2`), V9 (`a8101c8`),
+V10 (`2d924f8`), V11 (`ea37c72`)
+Testversion: <https://hetec-it.github.io/sales.hetec/advisor-preview/?v=12>
 
 Version 8 ist unverändert gesichert unter
 `advisor-preview/backup-v8/index.html`
 (<https://hetec-it.github.io/sales.hetec/advisor-preview/backup-v8/>).
+
+---
+
+## 0. Was Version 12 gegenüber Version 11 ändert
+
+Rückmeldung zu V11: „Falsch, siehe Mundwinkel!“ – am rechten Mundwinkel hing
+ein dunkler, spitz auslaufender Zipfel. Zwei Ursachen:
+
+| Ursache | Behebung |
+|---|---|
+| **Der Zipfel stammte gar nicht aus der Mundzeichnung, sondern aus der Kopfbasis.** Die Mundretusche hatte die Lachfalte am rechten Mundwinkel der Originalillustration (x 190–196, y 163–170) stehen lassen, weil sie knapp außerhalb des Retuschepolygons lag. Dieser Rest des alten, weit geöffneten Lächelns ragte neben dem gezeichneten Mund heraus. | Retuschepolygon am rechten oberen Rand erweitert (bis x 203 / y 161) und die weiche Kante von 1 auf 2 px vergrößert. Nase, Nasenloch, Kinn- und Wangenmodellierung bleiben erhalten; der Rest ist vollständig verschwunden. |
+| **Zusätzlich lief die gezeichnete Lippe selbst spitz aus.** Die Dickenprofile gingen an den Mundwinkeln auf null, bei 40 % Asymmetrie entstand auf der zugewandten Seite ein langer dünner Keil. | Lippenkanten enden jetzt 1,1 px vor dem Mundwinkel mit 1,1 px Resthöhe (stumpfer Abschluss), flachere Profilexponenten (0,92 / 0,82 statt 0,62 / 0,55), Asymmetrie von 0,40 auf 0,22 reduziert, Mundwinkelhebung von −4,8 auf −4,2. |
+
+Dazu: kurze, dezente Lachfalte an beiden Mundwinkeln wird jetzt **gezeichnet**
+(mitskalierend mit dem Lächeln) statt aus dem Standbild übernommen, und die
+Zähne sind etwas höher und heller.
 
 ---
 
