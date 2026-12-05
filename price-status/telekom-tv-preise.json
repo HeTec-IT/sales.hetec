@@ -1,7 +1,7 @@
 {
-  "letzterLauf": "2026-12-04T19:56:22.480Z",
+  "letzterLauf": "2026-12-05T19:35:14.521Z",
   "ergebnis": "aktualisiert",
-  "grund": "Preissprung bestätigt (zweiter Lauf)",
+  "grund": "",
   "wartend": "",
   "spruenge": [
     {
@@ -11,5 +11,5 @@
       "aenderung": "45%"
     }
   ],
-  "letzterErfolg": "2026-12-04T19:56:22.480Z"
+  "letzterErfolg": "2026-12-05T19:35:14.521Z"
 }
