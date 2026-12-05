@@ -1,5 +1,22 @@
 # Changelog
 
+## Smart Advisor V11 – Mundform korrigiert (Testvorschau `advisor-preview`)
+
+- **Behoben: Mund wirkte schief und unnatürlich.** Vier Ursachen, alle an der Wurzel beseitigt:
+  - Der Mund saß 2,5 px zu hoch und 2,7 px zu weit rechts, die Achse war mit −11,5° zu steil – der rechte Mundwinkel
+    landete auf der Wange. Mundwinkel im Original neu eingemessen (links 139,8/183,8, rechts 192,7/172,2), daraus
+    Mittelpunkt 167,0/181,4, Achse −12,4°, Breite 54,5; Treffgenauigkeit jetzt unter 1 px.
+  - Der Mund war symmetrisch aufgebaut. In der Dreiviertelansicht des Kopfes wirkt das wie ein schräger Strich.
+    Jetzt perspektivisch asymmetrisch: abgewandte Hälfte verkürzt und 40 % schlanker, zugewandte voller.
+  - Die Lippen waren halb so dick wie in der Illustration. Oberlippe jetzt 4,4 px mit dunkler Lippenkante,
+    Unterlippe 8,4 px mit kräftigerem Glanzlicht; Lippenfarben an der Illustration neu abgenommen.
+  - Die Zähne waren ein gleichmäßiger Streifen über die volle Breite. Sie folgen jetzt der Mundkurve, laufen zu den
+    Mundwinkeln aus und sind bei gespitztem Mund um 72 % zurückgenommen.
+- **Neu: Ruheposition ist ein leicht geöffnetes Lächeln** mit sichtbaren Zähnen statt eines geschlossenen Strichs –
+  näher an der Illustration.
+- Augen, Brauen, Lidschluss, Körperbewegungen, Gesten, Design und Beratungsablauf unverändert aus V10.
+- Zeichenzeit beim Sprechen 1,2 ms pro Bild, bei 6-facher CPU-Drosselung 8,0 ms; in Ruhe 0,2 bzw. 1,4 ms.
+
 ## Smart Advisor V10 – Gesichtsanimation überarbeitet (Testvorschau `advisor-preview`)
 
 - **Behoben: dunkles, blasenförmiges Element im Augenbereich.** Ursache: der Augapfel war als ovaler Bildausschnitt

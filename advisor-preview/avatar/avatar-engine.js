@@ -485,7 +485,7 @@
     }
     if (!this.speaking && this.visemeHold <= 0) {
       /* geschlossenes, freundliches Lächeln im Ruhezustand */
-      p.mOpen.target = 0.02 + this.p.smile.v * 0.13;
+      p.mOpen.target = 0.08 + this.p.smile.v * 0.55;
       p.mWide.target = 0.16 + this.p.smile.v * 0.50;
       p.mRound.target = 0.05; p.mPress.target = 0; p.mBite.target = 0;
     }
@@ -753,45 +753,50 @@
 
     var hw = (M.w / 2) * (0.76 + 0.24 * (wide * 0.5 + 0.5)) *
              (1 - 0.28 * round) * (1 + 0.05 * smile);
-    var gap = 15.5 * open * (1 - 0.85 * press);
+    var gap = 18.0 * open * (1 - 0.85 * press);
     var iT = -gap * 0.40, iB = gap * 0.60;
     var cY = -4.8 * smile;
-    var tU = 4.8 + 1.4 * round + 0.6 * press - 1.0 * open;
-    var tL = 6.4 + 1.9 * round + 0.7 * press - 0.7 * open;
+    var tU = 4.4 + 1.6 * round + 0.8 * press - 0.8 * open;
+    var tL = 8.4 + 2.1 * round + 0.9 * press - 1.1 * open;
     var uO = iT - tU, lO = iB + tL;
 
-    /* Konturhilfen: Lippen laufen zu den Mundwinkeln hin schlank aus. */
-    function upperOuter() {                      /* links -> rechts */
-      ctx.bezierCurveTo(-hw * 0.70, cY + (uO - cY) * 0.78,
-                        -hw * 0.40, uO, -hw * 0.15, uO + 0.25);
-      ctx.quadraticCurveTo(0, uO + 1.5, hw * 0.15, uO + 0.25);
-      ctx.bezierCurveTo(hw * 0.40, uO, hw * 0.70, cY + (uO - cY) * 0.78, hw, cY);
+    /* Dreiviertelansicht: die vom Betrachter abgewandte (linke) Mundhälfte
+     * ist verkürzt und schlanker, die zugewandte (rechte) voller. Ohne diese
+     * Asymmetrie wirkt der gedrehte Mund wie ein schräger Strich. */
+    var ASYM_X = 0.16, ASYM_T = 0.40;
+    var US = [-1, -0.86, -0.68, -0.46, -0.22, 0, 0.22, 0.46, 0.68, 0.86, 1];
+
+    function px(u) { return hw * (u + ASYM_X * (1 - u * u) * 0.5); }
+    function py(u, yEnd, pw, bow) {
+      var k = Math.pow(Math.max(0, 1 - u * u), pw);
+      var t = 1 + ASYM_T * u;
+      var y = cY + (yEnd - cY) * k * t;
+      if (bow) y += bow * Math.exp(-(u / 0.26) * (u / 0.26));  /* Amorbogen */
+      return y;
     }
-    function lowerOuter() {                      /* rechts -> links */
-      ctx.bezierCurveTo(hw * 0.68, cY + (lO - cY) * 0.74,
-                        hw * 0.32, lO, 0, lO);
-      ctx.bezierCurveTo(-hw * 0.32, lO, -hw * 0.68, cY + (lO - cY) * 0.74, -hw, cY);
-    }
-    function innerTop(dir) {                     /* Bogen auf Höhe iT */
-      var y = Math.min(iT, cY - 0.3);
-      if (dir > 0) {
-        ctx.bezierCurveTo(-hw * 0.60, cY + (y - cY) * 0.8, -hw * 0.26, y, 0, y);
-        ctx.bezierCurveTo(hw * 0.26, y, hw * 0.60, cY + (y - cY) * 0.8, hw, cY);
-      } else {
-        ctx.bezierCurveTo(hw * 0.60, cY + (y - cY) * 0.8, hw * 0.26, y, 0, y);
-        ctx.bezierCurveTo(-hw * 0.26, y, -hw * 0.60, cY + (y - cY) * 0.8, -hw, cY);
+    /* weicher Streckenzug durch die Profilpunkte */
+    function trace(yEnd, pw, bow, rev, start) {
+      var pts = [], i, u;
+      for (i = 0; i < US.length; i++) {
+        u = rev ? US[US.length - 1 - i] : US[i];
+        pts.push([px(u), py(u, yEnd, pw, bow)]);
       }
+      if (start) ctx.moveTo(pts[0][0], pts[0][1]);
+      for (i = 1; i < pts.length - 1; i++) {
+        var a = pts[i], b = pts[i + 1];
+        ctx.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      }
+      ctx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+    }
+    function upperOuter() { trace(uO, 0.62, 1.5, false, false); }
+    function lowerOuter() { trace(lO, 0.55, 0, true, false); }
+    function innerTop(dir) {
+      trace(Math.min(iT, cY - 0.3), 0.70, 0, dir < 0, false);
     }
     function innerBot(dir) {
-      var y = Math.max(iB, cY + 0.3);
-      if (dir > 0) {
-        ctx.bezierCurveTo(-hw * 0.58, cY + (y - cY) * 0.8, -hw * 0.26, y, 0, y);
-        ctx.bezierCurveTo(hw * 0.26, y, hw * 0.58, cY + (y - cY) * 0.8, hw, cY);
-      } else {
-        ctx.bezierCurveTo(hw * 0.58, cY + (y - cY) * 0.8, hw * 0.26, y, 0, y);
-        ctx.bezierCurveTo(-hw * 0.26, y, -hw * 0.58, cY + (y - cY) * 0.8, -hw, cY);
-      }
+      trace(Math.max(iB, cY + 0.3), 0.70, 0, dir < 0, false);
     }
+    var LX = px(-1), RX = px(1);
 
     /* 1 – weicher Schatten unter der Unterlippe (setzt den Mund ins Kinn) */
     ctx.save();
@@ -800,47 +805,59 @@
     sg.addColorStop(0, '#95503a'); sg.addColorStop(1, 'rgba(149,80,58,0)');
     ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.moveTo(-hw * 0.85, cY + 1.2);
-    ctx.bezierCurveTo(-hw * 0.45, lO + 4.2, hw * 0.45, lO + 4.2, hw * 0.85, cY + 1.2);
-    ctx.bezierCurveTo(hw * 0.45, lO + 0.6, -hw * 0.45, lO + 0.6, -hw * 0.85, cY + 1.2);
+    ctx.moveTo(LX * 0.88, cY + 1.2);
+    ctx.bezierCurveTo(px(-0.45), lO + 4.6, px(0.45), lO + 4.6, RX * 0.88, cY + 1.2);
+    ctx.bezierCurveTo(px(0.45), lO + 0.6, px(-0.45), lO + 0.6, LX * 0.88, cY + 1.2);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
 
     /* 2 – Lippenkörper als eine Silhouette */
     ctx.beginPath();
-    ctx.moveTo(-hw, cY);
+    ctx.moveTo(LX, cY);
     upperOuter();
     lowerOuter();
     ctx.closePath();
     var body = ctx.createLinearGradient(0, iT - 0.5, 0, lO);
-    body.addColorStop(0, '#cb7c5f');
-    body.addColorStop(0.42, '#e59a7b');
-    body.addColorStop(0.84, '#d88a69');
-    body.addColorStop(1, '#c27356');
+    body.addColorStop(0, '#c2694c');
+    body.addColorStop(0.42, '#dd8463');
+    body.addColorStop(0.84, '#cf7651');
+    body.addColorStop(1, '#b45b3c');
     ctx.fillStyle = body;
     ctx.fill();
 
     /* 3 – Oberlippe dunkler absetzen */
     ctx.beginPath();
-    ctx.moveTo(-hw, cY);
+    ctx.moveTo(LX, cY);
     upperOuter();
     innerTop(-1);
     ctx.closePath();
     var ug = ctx.createLinearGradient(0, uO, 0, Math.min(iT, cY - 0.3));
-    ug.addColorStop(0, '#bd7560');
-    ug.addColorStop(0.5, '#a05c48');
-    ug.addColorStop(1, '#8d4f3c');
+    ug.addColorStop(0, '#b4704f');
+    ug.addColorStop(0.5, '#9d5a42');
+    ug.addColorStop(1, '#8c4d38');
     ctx.fillStyle = ug;
     ctx.fill();
+    /* dunkle Lippenkante (Vermillionrand) */
+    ctx.save();
+    ctx.globalAlpha = 0.38;
+    ctx.strokeStyle = '#7a3f2d';
+    ctx.lineWidth = 1.0;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(LX, cY);
+    upperOuter();
+    ctx.stroke();
+    ctx.restore();
+
     /* zarter Lichtsaum auf der Oberlippenkante */
     ctx.save();
     ctx.globalAlpha = 0.16;
     ctx.strokeStyle = '#f2c3a6';
     ctx.lineWidth = 0.7;
     ctx.beginPath();
-    ctx.moveTo(-hw * 0.88, cY - 0.2);
-    ctx.bezierCurveTo(-hw * 0.4, uO + 0.4, hw * 0.4, uO + 0.4, hw * 0.88, cY - 0.2);
+    ctx.moveTo(LX * 0.9, cY - 0.2);
+    ctx.bezierCurveTo(px(-0.4), uO + 0.6, px(0.4), uO + 0.2, RX * 0.9, cY - 0.2);
     ctx.stroke();
     ctx.restore();
 
@@ -848,7 +865,7 @@
     if (gap > 0.8) {
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(-hw, cY);
+      ctx.moveTo(LX, cY);
       innerTop(1);
       innerBot(-1);
       ctx.closePath();
@@ -856,30 +873,38 @@
       ctx.fillStyle = 'rgba(58,21,17,' + (0.35 + 0.65 * cavA).toFixed(3) + ')';
       ctx.fill();
       ctx.clip();
-      var th = Math.min(gap * 0.42, 4.8);
-      var tvis = clamp((gap - 2.6) / 1.8, 0, 1);
+      var th = Math.min(gap * 0.70, 6.6);
+      var tvis = clamp((gap - 2.4) / 1.8, 0, 1) * (1 - 0.72 * round);
       if (th > 0.7 && tvis > 0.02) {
         ctx.globalAlpha = tvis;
         var tg = ctx.createLinearGradient(0, iT - 0.5, 0, iT + th + 1.2);
-        tg.addColorStop(0, '#cdb8a9');
-        tg.addColorStop(0.32, '#efe7de');
-        tg.addColorStop(1, '#d6c3b4');
+        tg.addColorStop(0, '#dccdc0');
+        tg.addColorStop(0.30, '#fbf6f0');
+        tg.addColorStop(1, '#e7d9cc');
         ctx.fillStyle = tg;
         ctx.beginPath();
-        ctx.moveTo(-hw, cY - 1.6);
-        ctx.bezierCurveTo(-hw * 0.38, iT - 1.4, hw * 0.38, iT - 1.4, hw, cY - 1.6);
-        ctx.lineTo(hw * 0.88, cY + th);
-        ctx.bezierCurveTo(hw * 0.32, iT + th + 0.9, -hw * 0.32, iT + th + 0.9,
-                          -hw * 0.88, cY + th);
+        ctx.moveTo(LX, cY - 1.0);
+        trace(Math.min(iT, cY - 0.3) - 0.8, 0.70, 0, false, false);
+        trace(Math.min(iT, cY - 0.3) + th, 0.45, 0, true, false);
         ctx.closePath();
         ctx.fill();
+        /* Zahnzwischenräume nur angedeutet */
+        ctx.globalAlpha = tvis * 0.13;
+        ctx.strokeStyle = '#b9a394';
+        ctx.lineWidth = 0.45;
+        for (var tz = -0.45; tz <= 0.5; tz += 0.3) {
+          ctx.beginPath();
+          ctx.moveTo(px(tz), py(tz, Math.min(iT, cY - 0.3), 0.70, 0) + 0.3);
+          ctx.lineTo(px(tz), py(tz, Math.min(iT, cY - 0.3) + th, 0.45, 0) - 0.3);
+          ctx.stroke();
+        }
         ctx.globalAlpha = 1;
       }
       if (open > 0.45 && round < 0.5) {
         ctx.globalAlpha = Math.min(0.85, (open - 0.45) * 2.4) * (1 - round * 2);
         ctx.fillStyle = '#ab5248';
         ctx.beginPath();
-        ctx.ellipse(0, iB * 0.72, hw * 0.52, Math.max(0.9, gap * 0.2), 0, 0, Math.PI * 2);
+        ctx.ellipse(px(0.12), iB * 0.72, hw * 0.52, Math.max(0.9, gap * 0.2), 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
       }
@@ -887,7 +912,7 @@
       ig.addColorStop(0, 'rgba(20,4,2,0.38)');
       ig.addColorStop(1, 'rgba(20,4,2,0)');
       ctx.fillStyle = ig;
-      ctx.fillRect(-hw, iT - 1, hw * 2, gap + 2);
+      ctx.fillRect(LX - 2, iT - 1, (RX - LX) + 4, gap + 2);
       ctx.restore();
     } else {
       /* geschlossener Mund: feine Lippenlinie */
@@ -897,8 +922,8 @@
       ctx.lineWidth = 0.85;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(-hw * 0.95, cY + 0.15);
-      ctx.bezierCurveTo(-hw * 0.4, cY + 1.4, hw * 0.4, cY + 1.4, hw * 0.95, cY + 0.15);
+      ctx.moveTo(LX * 0.95, cY + 0.15);
+      ctx.bezierCurveTo(px(-0.4), cY + 1.5, px(0.4), cY + 1.5, RX * 0.95, cY + 0.15);
       ctx.stroke();
       ctx.restore();
     }
@@ -907,15 +932,15 @@
     if (lO - iB > 2) {
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(-hw, cY);
+      ctx.moveTo(LX, cY);
       innerBot(1);
       lowerOuter();
       ctx.closePath();
       ctx.clip();
-      ctx.globalAlpha = 0.22 * (1 - press * 0.4);
+      ctx.globalAlpha = 0.30 * (1 - press * 0.4);
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.ellipse(hw * 0.06, (iB + lO) / 2 + 0.3, hw * 0.30,
+      ctx.ellipse(px(0.16), (iB + lO) / 2 + 0.5, hw * 0.34,
                   Math.max(0.7, (lO - iB) * 0.20), 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
@@ -927,10 +952,10 @@
       ctx.globalAlpha = bite * 0.92;
       ctx.fillStyle = '#efe7de';
       ctx.beginPath();
-      ctx.moveTo(-hw * 0.55, iT + 0.5);
-      ctx.quadraticCurveTo(0, iT - 0.5, hw * 0.55, iT + 0.5);
-      ctx.lineTo(hw * 0.5, iT + 2.7);
-      ctx.quadraticCurveTo(0, iT + 3.8, -hw * 0.5, iT + 2.7);
+      ctx.moveTo(px(-0.55), iT + 0.5);
+      ctx.quadraticCurveTo(px(0), iT - 0.5, px(0.55), iT + 0.5);
+      ctx.lineTo(px(0.5), iT + 2.7);
+      ctx.quadraticCurveTo(px(0), iT + 3.8, px(-0.5), iT + 2.7);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
@@ -942,7 +967,7 @@
     ctx.strokeStyle = '#cb8469';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(-hw, cY);
+    ctx.moveTo(LX, cY);
     upperOuter();
     lowerOuter();
     ctx.closePath();
@@ -956,13 +981,13 @@
     /* 8 – Mundwinkel als weiche Vertiefung */
     ctx.save();
     for (var k = -1; k <= 1; k += 2) {
-      var cxk = k * hw * 0.88, cyk = cY + 0.4;
-      var rg = ctx.createRadialGradient(cxk, cyk, 0, cxk, cyk, 2.8);
-      rg.addColorStop(0, 'rgba(126,68,50,0.26)');
+      var cxk = (k < 0 ? LX : RX) * 0.90, cyk = cY + 0.5;
+      var rg = ctx.createRadialGradient(cxk, cyk, 0, cxk, cyk, 2.2);
+      rg.addColorStop(0, 'rgba(126,68,50,0.22)');
       rg.addColorStop(1, 'rgba(120,61,44,0)');
       ctx.fillStyle = rg;
       ctx.beginPath();
-      ctx.ellipse(cxk, cyk, 2.8, 2.0, 0, 0, Math.PI * 2);
+      ctx.ellipse(cxk, cyk, 2.2, 1.7, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

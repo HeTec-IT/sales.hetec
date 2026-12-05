@@ -1,7 +1,8 @@
-# HeTec Smart Advisor – Übergabe Version 10
+# HeTec Smart Advisor – Übergabe Version 11
 
-Stand: 05.12.2026 · Vorgängerstände: Version 8 (`cc9eed2`), Version 9 (`a8101c8`)
-Testversion: <https://hetec-it.github.io/sales.hetec/advisor-preview/?v=10>
+Stand: 05.12.2026 · Vorgängerstände: Version 8 (`cc9eed2`), Version 9 (`a8101c8`),
+Version 10 (`2d924f8`)
+Testversion: <https://hetec-it.github.io/sales.hetec/advisor-preview/?v=11>
 
 Version 8 ist unverändert gesichert unter
 `advisor-preview/backup-v8/index.html`
@@ -9,7 +10,25 @@ Version 8 ist unverändert gesichert unter
 
 ---
 
-## 0. Was Version 10 gegenüber Version 9 ändert
+## 0a. Was Version 11 gegenüber Version 10 ändert
+
+Rückmeldung zu V10: „Der Mund ist sehr schief und unnatürlich.“ Die Ursachen
+und ihre Behebung:
+
+| Ursache | Behebung |
+|---|---|
+| **Mund saß 2,5 px zu hoch und 2,7 px zu weit rechts**, die Achse war mit −11,5° zu steil. Dadurch landete der rechte Mundwinkel auf der Wange statt in der Wangenfalte. | Mundwinkel im Original neu eingemessen: links (139,8 / 183,8), rechts (192,7 / 172,2). Daraus Mittelpunkt (167,0 / 181,4), Achse −12,4°, Breite 54,5. Die gezeichneten Mundwinkel treffen die gemessenen jetzt auf unter 1 px genau. |
+| **Symmetrische Linsenform.** Der Kopf steht in Dreiviertelansicht; ein symmetrischer Mund wirkt darin wie ein schräger Strich. | Perspektivische Asymmetrie: Die abgewandte (linke) Hälfte ist verkürzt und um 40 % schlanker, die zugewandte (rechte) voller; der Lippenscheitel verschiebt sich zur nahen Seite. |
+| **Lippen zu dünn, Mund zu flach.** Ober- und Unterlippe waren mit 4,8 / 6,4 px nur halb so dick wie in der Illustration. | Oberlippe 4,4 px mit dunkler Lippenkante, Unterlippe 8,4 px mit kräftigerem Glanzlicht; Lippenfarben an der Illustration neu abgenommen (rosiger statt bräunlich). |
+| **Zähne als gleichmäßiger Streifen** über die volle Mundbreite. | Zähne folgen jetzt derselben Kurve wie die Lippen, laufen zu den Mundwinkeln aus und sind bei gespitztem Mund (O, U) um 72 % zurückgenommen. |
+| **Ruheposition war ein geschlossener Strich**, während die Illustration ein offenes, freundliches Lächeln zeigt. | Ruheposition ist jetzt ein leicht geöffnetes Lächeln mit sichtbaren Zähnen, abhängig vom Ausdruck. |
+
+Augen, Brauen, Lidschluss, Körperbewegungen, Gesten, Design und
+Beratungsablauf sind unverändert aus Version 10.
+
+---
+
+## 0b. Was Version 10 gegenüber Version 9 ändert
 
 Version 9 hatte drei Darstellungsfehler, deren Ursachen gefunden und beseitigt
 wurden – nicht überdeckt, sondern an der Wurzel:
@@ -235,10 +254,17 @@ aneinander anschließend – dadurch sind Überlagerungen ausgeschlossen:
 7. weicher Saum und zarte Innenkontur,
 8. Mundwinkel als weiche Vertiefungen.
 
-Die maximale Öffnung liegt bei 15,5 px (Version 9: 24,5 px) – bewusst
-zurückgenommen, damit nichts übertrieben wirkt. Im Ruhezustand ergibt sich
-ein geschlossener Mund mit feiner Lippenlinie, dessen Breite und
-Mundwinkel am Ausdruck hängen.
+Die maximale Öffnung liegt bei 18 px (Version 9: 24,5 px) – zurückgenommen,
+damit nichts übertrieben wirkt. Im Ruhezustand ergibt sich ein leicht
+geöffnetes, freundliches Lächeln mit sichtbaren Zähnen, dessen Breite,
+Öffnung und Mundwinkel am Ausdruck hängen.
+
+Die Mundgeometrie ist an der Illustration eingemessen: Mundwinkel links
+(139,8 / 183,8) und rechts (192,7 / 172,2), daraus Mittelpunkt
+(167,0 / 181,4), Achse −12,4°, Breite 54,5. Weil der Kopf in
+Dreiviertelansicht steht, ist der Mund **asymmetrisch** aufgebaut: die
+abgewandte Hälfte verkürzt und schlanker, die zugewandte voller. Ohne das
+wirkt der gedrehte Mund wie ein schräger Strich.
 
 Der fertige Mund wird in einen kleinen Zwischenpuffer gezeichnet, dort
 einmal minimal weichgezeichnet (0,34 px) und als Bild eingesetzt. Dadurch
