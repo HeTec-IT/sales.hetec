@@ -1,28 +1,37 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><title>Viseme- und Lidschluss-Test</title>
-<style>body{margin:0;background:#eef5ff;font:12px system-ui}
+<html lang="de"><head><meta charset="utf-8"><title>Einzelzustände – Prüfseite</title>
+<style>body{margin:0;background:#dfeeff;font:12px system-ui}
 .w{display:flex;flex-wrap:wrap;gap:2px;padding:4px}
-.c{width:420px;height:520px;position:relative;background:#fff}
+.c{width:420px;height:520px;position:relative;background:linear-gradient(145deg,#e1f4ff,#f3f8ff 55%,#cfe8ff)}
 .c canvas{width:420px;height:520px;display:block}
 .c b{position:absolute;z-index:3;left:6px;top:4px;color:#0b3f94}</style></head><body>
 <div class="w" id="w"></div>
 <script src="../../advisor-preview/avatar/rig.js"></script>
 <script src="../../advisor-preview/avatar/avatar-engine.js"></script>
 <script>
-const keys=['blink0','blink15','blink35','blink60','blink80','blink100','gazeL','gazeR','gazeU','gazeD','browUp','browDn'];
-const AV=[];
+/* ?set=mouth | eyes | arm  – jede Zelle zeigt einen eingefrorenen Zustand */
+const sets={
+ mouth:['open100','open80','open60','open40','open20','open0','O','U','A','E','M','F'],
+ eyes:['blink0','blink25','blink50','blink75','blink100','gazeL','gazeR','gazeU','gazeD','browUp','browDn','neutral'],
+ arm:['arm-12','arm-8','arm-4','arm0','arm3','arm6','yawL','yawR','pitchU','pitchD','rollL','rollR']};
+const keys=sets[new URLSearchParams(location.search).get('set')||'mouth'];
+window.AV=[];
 keys.forEach(k=>{
   const d=document.createElement('div');d.className='c';d.innerHTML='<b>'+k+'</b>';
   const c=document.createElement('canvas');d.appendChild(c);w.appendChild(d);
   const a=HeTecAvatar.create(c,{basePath:'../../advisor-preview/avatar/'});
-  a.ready.then(()=>{a.setExpression('warm');
-    var bl=k.indexOf('blink')===0;a.applyViseme('rest',1);a.setExpression('warm');
-    for(const n in a.p){if(a.p[n]&&a.p[n].set)a.p[n].set(a.p[n].target);}
-    var ov=bl?(parseFloat(k.slice(5))/100):1;a.p.eyeOpenL.set(ov);a.p.eyeOpenR.set(ov);
-    if(k==='gazeL'){a.p.gazeX.set(-1);} if(k==='gazeR'){a.p.gazeX.set(1);}
-    if(k==='gazeU'){a.p.gazeY.set(-1);} if(k==='gazeD'){a.p.gazeY.set(1);}
-    if(k==='browUp'){a.p.browRaise.set(1);a.p.browTilt.set(0.5);}
-    if(k==='browDn'){a.p.browRaise.set(-0.6);a.p.browTilt.set(-0.8);}
+  a.ready.then(()=>{a.setExpression('warm');a.restPose();const p=a.p;
+    if(k.startsWith('open'))p.mOpen.set(parseInt(k.slice(4))/100);
+    else if('OUAEMF'.includes(k)&&k.length===1){a.applyViseme(k,1);p.mOpen.set(p.mOpen.target);p.mNarrow.set(p.mNarrow.target);}
+    else if(k.startsWith('blink')){const v=parseInt(k.slice(5))/100;p.eyeOpenL.set(v);p.eyeOpenR.set(v);}
+    else if(k==='gazeL')p.gazeX.set(-1);else if(k==='gazeR')p.gazeX.set(1);
+    else if(k==='gazeU')p.gazeY.set(-1);else if(k==='gazeD')p.gazeY.set(1);
+    else if(k==='browUp'){p.browRaise.set(1);p.browTilt.set(.5);}
+    else if(k==='browDn'){p.browRaise.set(-.6);p.browTilt.set(-.8);}
+    else if(k.startsWith('arm'))p.armAngle.set(parseFloat(k.slice(3)));
+    else if(k==='yawL')p.headYaw.set(-1);else if(k==='yawR')p.headYaw.set(1);
+    else if(k==='pitchU')p.headPitch.set(-1);else if(k==='pitchD')p.headPitch.set(1);
+    else if(k==='rollL')p.headRoll.set(-1);else if(k==='rollR')p.headRoll.set(1);
     a.render(0);});
   AV.push(a);
 });

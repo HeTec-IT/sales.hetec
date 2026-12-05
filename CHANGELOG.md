@@ -1,5 +1,25 @@
 # Changelog
 
+## Smart Advisor V13 – Mund, Lid und Arm aus Originalpixeln (Testvorschau `advisor-preview`)
+
+- **Grundsatz geändert:** Es wird nichts mehr nachgezeichnet, was die Illustration schon enthält. Mund, Lid und Arm
+  bestehen aus Originalpixeln; bewegt werden sauber getrennte Bildteile.
+- **Mund sitzt exakt im Gesicht.** Kiefer-Rig statt Vektormund: Oberlippe und Zähne stehen fest, die Unterlippe wird
+  spaltenweise um die dort gemessene Öffnungshöhe verschoben. An den Mundwinkeln ist diese Höhe 0 – sie bewegen sich nie.
+- **Behoben: Reste der alten Armposition.** Der Torso enthielt eine verschmierte „Rekonstruktion“ hinter dem Arm und
+  einen Unterarmstumpf. Der Unterarm liegt aber neben dem Oberkörper – es gab nichts zu rekonstruieren. Arm und Torso
+  sind jetzt überlappungsfrei getrennt.
+- **Behoben: doppelte Hand.** Unterarm und Hand waren zwei überlappende Ebenen. Jetzt ein starres Arm-Teil, das um
+  den Ellbogen dreht.
+- **Behoben: Aussparungen am Ärmel.** Ärmelkante durchgezogen und nur aus Shirtpixeln gefüllt, Einzelpixel entfernt.
+- **Behoben: schwarze Konturen und doppelte Brauen.** Die Brauen-Ebenen enthielten eine Haarsträhne, Haar und die
+  Oberlidkante des rechten Auges – beim Brauenheben wanderten diese Teile mit. Brauen jetzt über enge Polygone
+  freigestellt; Parallaxe der Gesichtsteile entfernt.
+- **Lidschluss aus der Originalwimper:** Die Oberlidkante wandert spaltenweise nach unten, darüber liegt Lidhaut aus
+  fortgesetzten Umgebungstönen. Kein umrandeter Fleck mehr.
+- Bewegungen zurückgenommen: ruhigere Kopfbewegung, Gesten nur noch als weiche Armdrehung, keine Geste beim Warten.
+- Zeichenzeit 0,3 ms in Ruhe, 0,8 ms beim Sprechen; bei 6-facher CPU-Drosselung 0,8 bzw. 5,8 ms.
+
 ## Smart Advisor V12 – Zipfel am Mundwinkel entfernt (Testvorschau `advisor-preview`)
 
 - **Behoben: dunkler, spitzer Zipfel am rechten Mundwinkel.** Er stammte nicht aus der Mundzeichnung, sondern aus der

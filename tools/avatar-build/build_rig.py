@@ -62,7 +62,7 @@ os.makedirs(OUT, exist_ok=True)
 HEAD_CUT = [(0, 264), (50, 263), (78, 259), (100, 253), (122, 263), (145, 275),
             (162, 285), (176, 289), (190, 282), (205, 269), (221, 257),
             (242, 243), (W - 1, 238)]
-ELBOW = (262.0, 496.0)
+ELBOW = (268.0, 478.0)
 WRIST = (328.0, 314.0)
 NECK = (176.0, 292.0)
 SHOULDER_R = (300.0, 300.0)      # Ansatz des erhobenen Arms (nur informativ)
@@ -154,7 +154,12 @@ def emit(name, rgba_f, pad=2):
 below = band_below(HEAD_CUT, 2.4)
 above = 1.0 - below
 
-# ----------------------------------------------- erhobener Arm per Hautfarbe
+# ------------------------------------------------------ erhobener Arm
+# Der Unterarm liegt NEBEN dem Oberkörper vor transparentem Hintergrund; der
+# Oberarm steckt im Ärmel. Es muss also nichts hinter dem Arm rekonstruiert
+# werden – frühere Versionen taten das und hinterließen dabei einen
+# verschmierten Rest im Torso. Jetzt gilt: Arm = Hautfläche samt Schatten-
+# und Lichtkante, Torso = alles Übrige, sauber getrennt, ohne Überlappung.
 r, g, b = RGB[..., 0], RGB[..., 1], RGB[..., 2]
 skin = ((alpha > 0.45) & (r > 150) & (r > g + 16) & (g > b - 4) &
         (r - b > 22) & (r - b < 130)).astype(np.uint8)
@@ -163,40 +168,96 @@ region[236:566, 236:W] = 1
 cand = cv2.morphologyEx((skin * region).astype(np.uint8), cv2.MORPH_CLOSE,
                         np.ones((5, 5), np.uint8))
 _, lab = cv2.connectedComponents(cand)
-arm_core = (lab == lab[292, 392]).astype(np.float32)
+arm_core = (lab == lab[292, 392]).astype(np.uint8)
 arm_core = cv2.morphologyEx(arm_core, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
-arm_core *= (1 - band_below([(0, 508), (236, 508), (300, 496), (W - 1, 488)], 1.0))
-arm_m = np.clip(cv2.GaussianBlur(cv2.dilate(arm_core, np.ones((5, 5), np.uint8)),
-                                 (0, 0), 1.4), 0, 1)
-arm_clear = np.clip(cv2.GaussianBlur(cv2.dilate(arm_core, np.ones((15, 15), np.uint8)),
-                                     (0, 0), 2.0), 0, 1)
-notch = poly_mask([(222, 404), (340, 404), (340, H), (222, H)], 1.0)
+
+shirt = ((alpha > 0.5) & (b > r + 40) & (b > g + 10) & (r < 140))
+shirt = cv2.morphologyEx(shirt.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0
+
+# Arm inklusive dunkler Schattenkante und heller Lichtkante am Ellbogen
+luma0 = RGB[..., 0] * 0.3 + RGB[..., 1] * 0.59 + RGB[..., 2] * 0.11
+aura = (b > r + 10) & (luma0 > 140)                 # blasser, bläulicher Lichthof
+arm_full = ((cv2.dilate(arm_core, np.ones((13, 13), np.uint8)) > 0) & (alpha > 0.04) &
+            (~shirt) & (~aura))
+arm_full &= (below > 0.5)
+# Mischpixel an der Berührungskante zum Ärmel gehören zu keiner der beiden Ebenen
+arm_full &= ~(cv2.dilate(shirt.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+n_, lab2 = cv2.connectedComponents(arm_full.astype(np.uint8))
+arm_full = (lab2 == lab2[292, 392])
+arm_a = np.clip(cv2.GaussianBlur(arm_full.astype(np.float32), (0, 0), 0.6), 0, 1)
+arm_a = np.where(arm_full, np.maximum(arm_a, 0.0), 0.0)
+arm_a = np.where(cv2.erode(arm_full.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0, 1.0, arm_a)
+emit('arm', np.dstack([RGB, alpha * arm_a * 255]))
 
 # --------------------------------------------------------------------- Torso
-reco = (((above > 0.03) & (alpha > 0.35) &
-         (band_below([(x, y - 34) for x, y in HEAD_CUT], 1.0) > 0.5)) |
-        ((arm_core > 0.5) & (alpha > 0.35) & (below > 0.5))).astype(np.float32)
-torso_rgb = inpaint(np.clip(RGB, 0, 255).astype(np.uint8), reco, 8)
-torso_rgb = np.where((reco > 0.5)[..., None], cv2.GaussianBlur(torso_rgb, (0, 0), 1.3),
-                     RGB)
-torso_a = np.clip(np.maximum(alpha * below * (1 - arm_m), reco * alpha), 0, 1)
-# Blaue Shirtflächen bleiben erhalten; nur Haut-/Halo-Reste des Arms fallen weg.
-shirt_blue = ((alpha > 0.5) & (below > 0.5) & (RGB[..., 2] > RGB[..., 0] + 35) &
-              (RGB[..., 2] > 80))
-shirt_blue = cv2.erode(shirt_blue.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
-torso_a[(arm_clear > 0.02) & (notch < 0.5) & (~shirt_blue)] = 0.0
-emit('torso', np.dstack([torso_rgb, torso_a * 255]))
+def pushpull(valid):
+    """Farbfeld, das ausschließlich aus valid-Pixeln in die Umgebung diffundiert."""
+    fill = RGB * valid[..., None]
+    wgt = valid.astype(np.float32).copy()
+    for sigma in (1.5, 3, 6, 12, 24):
+        bf = cv2.GaussianBlur(fill, (0, 0), sigma)
+        bw = cv2.GaussianBlur(wgt, (0, 0), sigma)
+        todo = (wgt < 0.5) & (bw > 2e-4)
+        if todo.any():
+            fill[todo] = (bf / np.maximum(bw, 1e-6)[..., None])[todo]
+            wgt[todo] = 1.0
+    return fill
 
-# ------------------------------------------------------- Unterarm + Hand
-ax, ay = WRIST[0] - ELBOW[0], WRIST[1] - ELBOW[1]
-n = (ax ** 2 + ay ** 2) ** 0.5
-ax, ay = ax / n, ay / n
-yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-d = (xx - WRIST[0]) * ax + (yy - WRIST[1]) * ay          # >0 Richtung Finger
-hand_side = np.clip((d - 0.0) / 2.0 + 0.5, 0, 1)
-fore_side = np.clip((13.0 - d) / 2.0 + 0.5, 0, 1)
-emit('forearm', np.dstack([RGB, alpha * arm_m * fore_side * 255]))
-emit('hand', np.dstack([RGB, alpha * arm_m * hand_side * 255]))
+
+torso_a = alpha * below
+yy_, xx_ = np.mgrid[0:H, 0:W]
+near = cv2.dilate(arm_core, np.ones((27, 27), np.uint8)) > 0
+near_wide = (cv2.dilate(arm_core, np.ones((81, 81), np.uint8)) > 0) & (xx_ > 258)
+torso_a[(near | near_wide) & (~shirt)] = 0.0      # Hautreste, Lichthof, Glanzkante
+torso_a[arm_full] = 0.0
+
+# Kante säubern: Einzelpixel und dünne Stege entfernen
+zone = near | near_wide
+solid = (torso_a > 0.45).astype(np.uint8)
+opened = cv2.morphologyEx(solid, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+n_c, lab_c, st_c, _ = cv2.connectedComponentsWithStats(opened)
+big = lab_c == (1 + int(np.argmax(st_c[1:, cv2.CC_STAT_AREA])))
+torso_a = np.where(zone & (~big), 0.0, torso_a)
+
+# Ärmelkante hinter dem Arm: durchlaufende, leicht gewölbte Kante statt der
+# Kontur des Arms, damit beim Wegdrehen keine Einbuchtung sichtbar wird.
+SLEEVE_Y0, SLEEVE_Y1 = 430, 545
+
+
+def torso_right(y):
+    xs = np.nonzero(big[y, 200:300])[0]
+    return float(xs.max() + 200) if len(xs) else 238.0
+
+
+xa, xb = torso_right(SLEEVE_Y0), torso_right(SLEEVE_Y1)
+band = np.zeros((H, W), bool)
+for y in range(SLEEVE_Y0, SLEEVE_Y1 + 1):
+    t_ = (y - SLEEVE_Y0) / float(SLEEVE_Y1 - SLEEVE_Y0)
+    xe = xa + (xb - xa) * t_ + 3.0 * np.sin(np.pi * t_)
+    x0 = int(min(torso_right(y), xe)) - 3
+    band[y, max(200, x0):int(round(xe)) + 1] = True
+    torso_a[y, int(round(xe)) + 1:300] = 0.0          # nichts ragt über die Kante hinaus
+shirt_src = shirt & big & (xx_ > 215) & (yy_ > 410) & (yy_ < 560) & (luma0 > 38)
+sleeve_rgb = cv2.GaussianBlur(pushpull(shirt_src), (0, 0), 1.6)
+fillpix = band & (~(shirt & big))
+torso_rgb0 = np.where(fillpix[..., None], sleeve_rgb, RGB)
+torso_a = np.where(band, 1.0, torso_a)
+zone = zone | band
+# kleine Löcher in Kantennähe schließen
+closed = cv2.morphologyEx((torso_a > 0.45).astype(np.uint8), cv2.MORPH_CLOSE,
+                          np.ones((7, 7), np.uint8)) > 0
+holes = closed & (torso_a <= 0.45) & zone & (xx_ < 262)
+torso_rgb0 = np.where(holes[..., None], sleeve_rgb, torso_rgb0)
+torso_a = np.where(holes, 1.0, torso_a)
+edge = cv2.GaussianBlur((torso_a > 0.45).astype(np.float32), (0, 0), 0.9)
+torso_a = np.where(zone, np.minimum(torso_a, np.clip(edge * 2 - 0.5, 0, 1)), torso_a)
+# Halsansatz hinter dem Kopf auffüllen (damit Kopfbewegung keine Lücke zeigt)
+reco = ((above > 0.03) & (alpha > 0.35) &
+        (band_below([(x, y - 34) for x, y in HEAD_CUT], 1.0) > 0.5)).astype(np.float32)
+torso_rgb = inpaint(np.clip(RGB, 0, 255).astype(np.uint8), reco, 8)
+torso_rgb = np.where((reco > 0.5)[..., None], cv2.GaussianBlur(torso_rgb, (0, 0), 1.3), torso_rgb0)
+torso_a = np.clip(np.maximum(torso_a, reco * alpha), 0, 1)
+emit('torso', np.dstack([torso_rgb, torso_a * 255]))
 
 # ---------------------------------------------------------------- Gesichtsteile
 head_alpha = alpha * above
@@ -256,15 +317,24 @@ def diffuse(valid, target):
 
 # --------------------------------------------------------------------- Brauen
 brow_sel = {}
+# Enge Polygone: Die frühere Suche über eine Box nahm eine Haarsträhne (links)
+# sowie Haar und die Oberlidkante des rechten Auges (rechts) mit in die
+# Brauen-Ebene – beim Brauenheben bewegten sich diese Teile sichtbar mit.
+BROW_POLY = {
+    'l': [(110, 106), (116, 101), (126, 98), (137, 96), (146, 97), (146, 106),
+          (136, 108), (126, 111), (117, 114), (110, 116)],
+    'r': [(167, 94), (174, 87), (184, 82), (191, 82), (192, 90), (186, 92),
+          (178, 96), (173, 101), (167, 100)],
+}
 for side, key in (('l', 'eyeL'), ('r', 'eyeR')):
-    spec = FACE[key]
-    raw = component(darker > 34, spec['browSeed'], spec['browBox'])
-    raw = cv2.morphologyEx(raw.astype(np.uint8), cv2.MORPH_CLOSE,
-                           np.ones((5, 5), np.uint8)) > 0
-    brow_sel[side] = soften(raw.astype(np.float32), grow=1, sigma=0.9)
-    FACE[key]['browBounds'] = [int(v) for v in
-                               (np.nonzero(raw.any(0))[0].min(), np.nonzero(raw.any(0))[0].max(),
-                                np.nonzero(raw.any(1))[0].min(), np.nonzero(raw.any(1))[0].max())]
+    pm = poly_mask(BROW_POLY[side], 0.0) > 0.5
+    raw = (darker > 30) & pm & (alpha > 0.5)
+    raw = cv2.morphologyEx(raw.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    n_b, lab_b, st_b, _ = cv2.connectedComponentsWithStats(raw)
+    raw = lab_b == (1 + int(np.argmax(st_b[1:, cv2.CC_STAT_AREA])))
+    brow_sel[side] = soften(raw.astype(np.float32), grow=1, sigma=0.9) * \
+        np.clip(cv2.GaussianBlur(cv2.dilate(pm.astype(np.uint8), np.ones((5, 5), np.uint8))
+                                 .astype(np.float32), (0, 0), 0.8), 0, 1)
 
 # ----------------------------------------------------------------- Augen
 ap = {}
@@ -295,16 +365,64 @@ mouth_raw = cv2.morphologyEx(mouth_raw.astype(np.uint8), cv2.MORPH_CLOSE,
 lab_n, lab_m = cv2.connectedComponents(mouth_raw)
 keep = lab_m[181, 169] if lab_m[181, 169] > 0 else lab_m[178, 170]
 mouth_raw = fill_holes(lab_m == keep) & (mouth_poly > 0.4)
+# Lippenschatten unterhalb der Unterlippe gehört zur Lippe, nicht zum Kinn
+mr = mouth_raw.astype(np.uint8)
+for dy_ in (1, 2, 3):
+    mr[dy_:, :] |= mouth_raw[:-dy_, :].astype(np.uint8)
+mouth_raw = mr > 0
 m_mouth = soften(mouth_raw.astype(np.float32), grow=2, sigma=1.2)
+
+# ------------------------------------------------------------ Oberlid-Rig
+# Wie beim Mund: Die Originalwimper (Oberlidkante) wird als eigener Bildteil
+# freigestellt und wandert beim Blinzeln spaltenweise nach unten bis zur
+# Unterlidkante. Die Augenwinkel haben Lidspaltenhöhe 0 und bleiben fest.
+lash_sel = {}
+for side, key in (('l', 'eyeL'), ('r', 'eyeR')):
+    pts = FACE[key]['aperture']
+    apm = poly_mask(pts, 0.0) > 0.5
+    cxm = sum(q[0] for q in pts) / len(pts)
+    cym = sum(q[1] for q in pts) / len(pts)
+    grown_m = poly_mask([(cxm + (q[0] - cxm) * 1.45, cym + (q[1] - cym) * 1.40)
+                         for q in pts], 0.0) > 0.5
+    cols_ = np.nonzero(apm.any(0))[0]
+    ax0, ax1 = int(cols_.min()), int(cols_.max())
+    top_ = np.zeros(W, np.float32)
+    bot_ = np.zeros(W, np.float32)
+    for x in range(ax0, ax1 + 1):
+        ys_ = np.nonzero(apm[:, x])[0]
+        top_[x], bot_[x] = ys_.min(), ys_.max() + 1
+    top_[:ax0] = top_[ax0] + 2
+    top_[ax1 + 1:] = top_[ax1] + 2
+    yyb = np.arange(H)[:, None]
+    inner = cv2.erode(apm.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    xxb = np.arange(W)[None, :]
+    lash = (grown_m & (luma < 128) & (alpha > 0.5) & (xxb <= ax1 + 3) & (xxb >= ax0 - 14) &
+            (yyb <= top_[None, :] + 3.2) &
+            (brow_sel['l'] < 0.05) & (brow_sel['r'] < 0.05))
+    lash = cv2.morphologyEx(lash.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    n_l, lab_l, st_l, _ = cv2.connectedComponentsWithStats(lash)
+    keep_l = [i for i in range(1, n_l) if st_l[i, cv2.CC_STAT_AREA] >= 6]
+    lash = np.isin(lab_l, keep_l)
+    lash_sel[side] = soften(lash.astype(np.float32), grow=1, sigma=0.8)
+    g_ = np.zeros(W, np.float32)
+    g_[ax0:ax1 + 1] = bot_[ax0:ax1 + 1] - top_[ax0:ax1 + 1]
+    g_ = cv2.GaussianBlur(g_.reshape(1, -1), (0, 0), 1.2).reshape(-1)
+    t_s = top_.copy()
+    t_s[ax0:ax1 + 1] = cv2.GaussianBlur(top_[ax0:ax1 + 1].reshape(1, -1), (0, 0), 1.0).reshape(-1)
+    FACE[key]['lid'] = {'x0': ax0, 'x1': ax1,
+                        'top': [round(float(v), 2) for v in t_s[ax0:ax1 + 1]],
+                        'gap': [round(float(v), 2) for v in g_[ax0:ax1 + 1]]}
 
 # ------------------------------------------------- Kopfbasis rekonstruieren
 # Nur Brauen, Iris und Mund werden ersetzt – alles andere bleibt im Original.
 skin_valid = ((alpha > 0.5) & (above > 0.5) &
               (RGB[..., 0] > 185) & (RGB[..., 0] > RGB[..., 1] + 20) &
               (RGB[..., 1] > RGB[..., 2]) & (RGB[..., 0] - RGB[..., 2] > 30) &
-              (brow_sel['l'] < 0.05) & (brow_sel['r'] < 0.05) & (m_mouth < 0.05))
+              (brow_sel['l'] < 0.05) & (brow_sel['r'] < 0.05) & (m_mouth < 0.05) &
+              (lash_sel['l'] < 0.05) & (lash_sel['r'] < 0.05))
 base_rgb = diffuse(skin_valid,
-                   np.clip(brow_sel['l'] + brow_sel['r'] + m_mouth, 0, 1))
+                   np.clip(brow_sel['l'] + brow_sel['r'] + m_mouth +
+                           lash_sel['l'] + lash_sel['r'], 0, 1))
 
 # Augenweiß getrennt rekonstruieren (sonst zieht Hautton in die Lidspalte)
 for side in ('l', 'r'):
@@ -317,6 +435,7 @@ emit('head_base', np.dstack([base_rgb, head_alpha * 255]))
 for side in ('l', 'r'):
     emit('brow_' + side, np.dstack([RGB, head_alpha * brow_sel[side] * 255]))
     emit('iris_' + side, np.dstack([RGB, head_alpha * iris_sel[side] * 255]))
+    emit('lash_' + side, np.dstack([RGB, head_alpha * lash_sel[side] * 255]))
 
 # Kennwerte für das vektoriell gezeichnete geschlossene Lid: gemessene
 # Hauttöne ober- und unterhalb der Lidspalte sowie die Wimpernfarbe.
@@ -333,6 +452,8 @@ for side, key in (('l', 'eyeL'), ('r', 'eyeR')):
     ys = [p[1] for p in pts]
     apx0, apx1, apy0, apy1 = min(xs), max(xs), min(ys), max(ys)
     apm = poly_mask(pts, 0.0) > 0.5
+    cxm2 = sum(q[0] for q in pts) / len(pts)
+    cym2 = sum(q[1] for q in pts) / len(pts)
     skin_near = (alpha > 0.5) & (~apm) & (darker < 16) & \
                 (brow_sel['l'] < 0.05) & (brow_sel['r'] < 0.05) & \
                 (RGB[..., 0] > 190) & (RGB[..., 0] - RGB[..., 2] > 28)
@@ -344,12 +465,59 @@ for side, key in (('l', 'eyeL'), ('r', 'eyeR')):
     lashband[max(0, apy0 - 3):int(apy0 + (apy1 - apy0) * 0.4), apx0:apx1] = True
     lashpix = lashband & (darker > 30) & (alpha > 0.5)
 
-    # weiche Maske der Lidspalte für das gezeichnete geschlossene Lid
-    cxm = sum(q[0] for q in pts) / len(pts)
-    cym = sum(q[1] for q in pts) / len(pts)
-    grown_pts = [(cxm + (q[0] - cxm) * 1.20, cym + (q[1] - cym) * 1.20) for q in pts]
-    apsoft = poly_mask(grown_pts, 2.2)
-    emit('apmask_' + side, np.dstack([np.full((H, W, 3), 255.0), apsoft * 255]))
+    topband2 = np.zeros((H, W), bool)
+    topband2[max(0, apy0 - 8):apy0 - 2, apx0 + 4:apx1 - 4] = True
+
+    def med_rgb(mask):
+        if mask.sum() < 4:
+            return [248, 196, 160]
+        return [int(round(float(np.median(RGB[..., k][mask])))) for k in range(3)]
+
+    def ring_rgb(d0, d1, bottom=False):
+        # Hautton der retuschierten Basis unmittelbar an der Lidspalte
+        vals = []
+        for x in range(apx0 + 4, apx1 - 3):
+            col = np.nonzero(apm[:, x])[0]
+            if not len(col):
+                continue
+            ref = (col.max() if bottom else col.min())
+            for y in range(ref + d0, ref + d1 + 1):
+                px_ = base_rgb[y, x]
+                if px_[0] * 0.3 + px_[1] * 0.59 + px_[2] * 0.11 > 172:
+                    vals.append(px_)
+        if len(vals) < 4:
+            return [250, 196, 158]
+        v = np.median(np.array(vals), axis=0)
+        return [int(round(float(c))) for c in v]
+
+    def band_rgb(sd):
+        # Farbe der retuschierten Wimpernzone – genau dort setzt die Lidfläche an
+        sel = (lash_sel[sd] > 0.8) & (iris_sel[sd] < 0.01)
+        v = np.median(base_rgb[sel], axis=0)
+        return [int(round(float(c))) for c in v]
+
+    # Lidhaut als Bildteil: die Hauttöne der (retuschierten) Umgebung werden in
+    # die Lidspalte hinein fortgesetzt. Dadurch passt die Fläche per Konstruktion
+    # nahtlos zur Umgebung – gemessene Einzelfarben taten das nicht.
+    bl_ = base_rgb[..., 0] * 0.3 + base_rgb[..., 1] * 0.59 + base_rgb[..., 2] * 0.11
+    ring_o = poly_mask([(cxm2 + (q[0] - cxm2) * 1.7, cym2 + (q[1] - cym2) * 1.9)
+                        for q in pts], 0.0) > 0.5
+    hole = cv2.dilate(apm.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    hole[:, :] |= False
+    valid_ = ring_o & (~apm) & (bl_ > 176) & (alpha > 0.5) & \
+        (base_rgb[..., 0] - base_rgb[..., 2] > 28)
+    fill_ = base_rgb * valid_[..., None]
+    wgt_ = valid_.astype(np.float32).copy()
+    for sg_ in (1.5, 3, 6, 12, 24):
+        bf_ = cv2.GaussianBlur(fill_, (0, 0), sg_)
+        bw_ = cv2.GaussianBlur(wgt_, (0, 0), sg_)
+        todo_ = (wgt_ < 0.5) & (bw_ > 2e-4)
+        if todo_.any():
+            fill_[todo_] = (bf_ / np.maximum(bw_, 1e-6)[..., None])[todo_]
+            wgt_[todo_] = 1.0
+    lid_rgb = cv2.GaussianBlur(fill_, (0, 0), 1.5)
+    lid_alpha = np.clip(cv2.GaussianBlur(hole.astype(np.float32), (0, 0), 0.8), 0, 1)
+    emit('lidskin_' + side, np.dstack([lid_rgb, lid_alpha * 255]))
 
     corner_l = min(pts, key=lambda q: q[0])
     corner_r = max(pts, key=lambda q: q[0])
@@ -357,12 +525,51 @@ for side, key in (('l', 'eyeL'), ('r', 'eyeR')):
         'apTop': int(apy0), 'apBottom': int(apy1),
         'apLeft': [int(corner_l[0]), int(corner_l[1])],
         'apRight': [int(corner_r[0]), int(corner_r[1])],
-        'lidColTop': mean_rgb(topband & skin_near),
-        'lidColBot': mean_rgb(botband & skin_near),
+        'lidColTop': band_rgb(side),
+        'lidColBot': [int(round(0.6 * a_ + 0.4 * b_)) for a_, b_ in
+                      zip(band_rgb(side), ring_rgb(+3, +6, bottom=True))],
         'lashCol': mean_rgb(lashpix) if lashpix.sum() > 8 else [58, 36, 28],
     })
 
-emit('mouth_joy', np.dstack([RGB, head_alpha * m_mouth * 255]))
+# ------------------------------------------------------------- Mund-Rig
+# Der Mund bleibt die ORIGINALZEICHNUNG. Er wird in zwei Bildteile getrennt:
+#   mouth_upper  Oberlippe, Zähne, Mundhöhle – steht fest
+#   mouth_lower  Unterlippe – wandert spaltenweise nach oben und schließt
+#                dabei exakt die Öffnung (Verschiebung je Spalte = Öffnungshöhe).
+# Die Mundwinkel haben Öffnungshöhe 0 und bleiben dadurch unverrückt.
+sat_ = RGB.max(2) - RGB.min(2)
+inside = m_mouth > 0.5
+opening = inside & (((luma > 198) & (sat_ < 58)) | (luma < 72))     # Zähne oder Höhle
+opening = cv2.morphologyEx(opening.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+n_o, lab_o, st_o, _ = cv2.connectedComponentsWithStats(opening)
+opening = lab_o == (1 + int(np.argmax(st_o[1:, cv2.CC_STAT_AREA])))
+cols = np.nonzero(opening.any(0))[0]
+mx0, mx1 = int(cols.min()), int(cols.max())
+top = np.zeros(W, np.float32)
+bot = np.zeros(W, np.float32)
+for x in range(mx0, mx1 + 1):
+    ys_ = np.nonzero(opening[:, x])[0]
+    top[x], bot[x] = ys_.min(), ys_.max() + 1          # bot = erste Zeile der Unterlippe
+gap = np.zeros(W, np.float32)
+gap[mx0:mx1 + 1] = bot[mx0:mx1 + 1] - top[mx0:mx1 + 1]
+# glätten, an den Enden auf 0 auslaufen lassen
+gs = cv2.GaussianBlur(gap.reshape(1, -1), (0, 0), 1.6).reshape(-1)
+gs = np.minimum(gs, gap + 0.6)
+bs = bot.copy()
+bs[mx0:mx1 + 1] = cv2.GaussianBlur(bot[mx0:mx1 + 1].reshape(1, -1), (0, 0), 1.0).reshape(-1)
+yy2 = np.arange(H)[:, None].astype(np.float32)
+split = np.full(W, 1e6, np.float32)
+split[mx0:mx1 + 1] = bs[mx0:mx1 + 1]
+lower_sel = np.clip(yy2 - split[None, :] + 0.5, 0, 1)                # 1 = Unterlippe
+emit('mouth_upper', np.dstack([RGB, head_alpha * m_mouth * (1 - lower_sel) * 255]))
+emit('mouth_lower', np.dstack([RGB, head_alpha * m_mouth * lower_sel * 255]))
+cav = opening & (luma < 72)
+FACE['mouth']['rig'] = {
+    'x0': mx0, 'x1': mx1,
+    'gap': [round(float(v), 2) for v in gs[mx0:mx1 + 1]],
+    'split': [round(float(v), 2) for v in bs[mx0:mx1 + 1]],
+    'cavity': [int(round(float(RGB[..., k][cav].mean()))) for k in range(3)],
+}
 
 # ----------------------------------------------------------------- schreiben
 js = ('/* Automatisch erzeugt von tools/avatar-build/build_rig.py – nicht von Hand '
